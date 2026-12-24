@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "busboy.report.v1",
+  "title": "busboy report --json",
+  "description": "A problem report built only from fields busboy defines (an allowlist). It never holds paths, URLs, folder, repo or branch names, argument values, error messages, warning text, evidence, commit ids or labels from the user's config. Hashes are h- and 8 hex digits, salted with a per-install secret (~/.busboy/report-salt) that never leaves the computer. --include-names adds only each scan item's path, branch, repo and label fields. MCP report_issue's structured content holds the same object under \"report\".",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "os", "arch", "go", "install", "error_reports", "update_check", "last_error", "names_included", "privacy", "issue_url", "truncated"],
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^h-[0-9a-f]{8}$" },
+    "version": { "type": "string", "pattern": "^([0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}(-(dev|alpha|beta|rc|next)(\\.?[0-9]{1,4})?)?|unknown)$" },
+    "kind": {
+      "enum": ["panic", "config", "bad_json", "disk_full", "permission", "timeout", "network", "locked", "incomplete", "not_found", "usage", "refused", "usage_or_refused", "other"]
+    }
+  },
+  "properties": {
+    "schema": { "const": "busboy.report.v1" },
+    "ok": { "type": "boolean", "description": "true for a report; a failure is one object with ok false and error" },
+    "error": { "type": "string" },
+    "version": { "$ref": "#/$defs/version", "description": "busboy's version: strict x.y.z[-dev|alpha|beta|rc|next[N]], never a commit or build suffix; else unknown" },
+    "os": { "type": "string" },
+    "arch": { "type": "string" },
+    "go": { "type": "string" },
+    "install": { "enum": ["homebrew", "go install or source"] },
+    "error_reports": { "enum": ["on", "off", "not_asked"] },
+    "update_check": { "enum": ["on", "off"] },
+    "update_check_off_by": { "enum": ["disabled", "BUSBOY_NO_UPDATE_CHECK", "DO_NOT_TRACK", "CI", "update_check"] },
+    "settings_warnings": { "type": "array", "items": { "enum": ["worktree_recent_days_invalid"] }, "description": "fixed codes for settings busboy ignored or clamped; never the setting's text" },
+    "last_error": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["time", "version", "command", "exit_code", "kind"],
+          "properties": {
+            "schema": { "const": "busboy.last-error.v2" },
+            "time": { "type": "string", "format": "date-time" },
+            "version": { "$ref": "#/$defs/version" },
+            "os": { "type": "string", "description": "only when it is this build's" },
+            "arch": { "type": "string" },
+            "command": { "type": "string", "description": "a busboy command name, app, background or unknown" },
+            "flags": { "type": "array", "items": { "type": "string", "pattern": "^--[a-z][a-z0-9-]*$" }, "description": "busboy's own flag names; never values" },
+            "unknown_flags": { "type": "integer", "minimum": 0, "description": "flags busboy doesn't define, counted" },
+            "positional_args": { "type": "integer", "minimum": 0, "description": "other arguments, counted" },
+            "exit_code": { "type": "integer" },
+            "kind": { "$ref": "#/$defs/kind" },
+            "stack_frames": { "type": "integer", "minimum": 0, "maximum": 24, "description": "how many frames the panic had; when stack is missing they were saved by another busboy build" },
+            "stack": {
+              "type": "array",
+              "maxItems": 24,
+              "description": "a panic's frames, rebuilt by the running binary from the program counters it saved (only when it is the same binary): function names (busboy, Go standard library or busboy's modules) and file base names. Names stored in last-error.json are never used",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["func", "file", "line"],
+                "properties": {
+                  "func": { "type": "string" },
+                  "file": { "type": "string", "pattern": "^([A-Za-z0-9_.-]+\\.go|\\?)$" },
+                  "line": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "scan": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "With --scan, an offline scan summary. Categories requiring gitignored paths omit candidates whose ignore status could not be determined offline.",
+      "required": ["offline", "incomplete", "duration_ms", "config", "roots", "items", "totals", "warnings"],
+      "properties": {
+        "offline": { "type": "boolean" },
+        "incomplete": { "type": "boolean" },
+        "duration_ms": { "type": "integer" },
+        "config": { "enum": ["default", "custom"] },
+        "roots": { "type": "integer", "description": "how many roots" },
+        "warnings": { "type": "integer", "description": "how many warnings; never their text" },
+        "warning_codes": { "type": "array", "uniqueItems": true, "items": { "enum": ["report_scan_git_not_run", "report_scan_gitignore_unknown"] }, "description": "Fixed warning codes. report_scan_gitignore_unknown means candidates were omitted because their ignore status was unknown." },
+        "totals": {
+          "type": "object",
+          "properties": {
+            "items": { "type": "integer" },
+            "bytes": { "type": "integer" },
+            "by_verdict": { "type": "object", "additionalProperties": { "type": "integer" } },
+            "bytes_by_verdict": { "type": "object", "additionalProperties": { "type": "integer" } }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "kind", "rule", "safety_class", "verdict", "size_bytes", "size_complete", "unique_commits", "reasons"],
+            "properties": {
+              "id": { "$ref": "#/$defs/hash", "description": "Salted hash of the item's path, or of the owner repository path plus the registered worktree path for a stale registration." },
+              "kind": { "type": "string", "description": "worktree, orphan_dir, stale_registration, main_worktree, category, or a hash" },
+              "rule": { "type": "string", "description": "a built-in rule id, or category.<hash> for the user's own categories" },
+              "category": { "type": "string", "description": "a built-in category id, or a hash" },
+              "safety_class": { "type": "string" },
+              "verdict": { "enum": ["removable", "review", "keep", "report_only", "unknown"] },
+              "size_bytes": { "type": "integer" },
+              "size_complete": { "type": "boolean" },
+              "age_days": { "type": "integer", "minimum": 0 },
+              "unique_commits": { "type": ["integer", "null"], "description": "how many, or null if unknown; never the ids" },
+              "repo_id": { "$ref": "#/$defs/hash", "description": "hash of the owning repo's path (equals that repo's item id)" },
+              "nested_in_id": { "$ref": "#/$defs/hash" },
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["code", "severity"],
+                  "properties": {
+                    "code": { "type": "string", "description": "a busboy reason code (scan.v1.json), or a hash" },
+                    "severity": { "enum": ["proof", "warn", "block", "info"] },
+                    "args": { "type": "object", "additionalProperties": { "type": "integer" }, "propertyNames": { "enum": ["count", "days", "pr"] }, "description": "only the code's own numeric argument: count (UNIQUE_COMMITS, DIRTY_TRACKED, UNTRACKED_FILES, NOTABLE_IGNORED_FILES, SYMLINKED_IGNORED, STASH_MATCH, LIVE_SESSION, APP_RUNNING, PROJECT_IN_USE), days (RECENT_ACTIVITY, STALE_REMOTE_REFS) or pr (OPEN_PR, MERGED_PR_CONTAINS_HEAD, COMMITS_AFTER_MERGE, PR_CLOSED_UNMERGED); none for other codes" },
+                    "evidence": { "type": "integer", "description": "how many pieces of evidence; never the evidence" }
+                  }
+                }
+              },
+              "path": { "type": "string", "description": "--include-names only; home as ~" },
+              "branch": { "type": "string", "description": "--include-names only" },
+              "repo": { "type": "string", "description": "--include-names only; home as ~" },
+              "label": { "type": "string", "description": "--include-names only" }
+            }
+          }
+        }
+      }
+    },
+    "scan_error": { "$ref": "#/$defs/kind", "description": "the scan failed: its error kind, never the message" },
+    "names_included": { "type": "boolean" },
+    "privacy": { "type": "string", "description": "a fixed sentence saying what the report holds" },
+    "issue_url": { "type": "string", "description": "prefilled https://github.com/burgoa-labs/busboy/issues/new link, at most 6000 characters" },
+    "truncated": { "type": "boolean", "description": "the link holds a shortened report" },
+    "saved_to": { "type": "string", "description": "when truncated: the full report file to attach (~/.busboy/reports/...)" }
+  }
+}

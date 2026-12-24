@@ -1,0 +1,10 @@
+#!/bin/bash
+# iso W cmd...: run cmd with HOME=W/home and a minimal PATH (W/fakebin first: fake gh, real git,
+# no docker unless a scenario put a fake one there). ISO_PATH replaces the PATH (e.g. without git).
+# Refuses when W isn't a temp dir.
+W="$1"; shift
+case "$(cd "$W" && pwd -P)" in /private/var/folders/*|/private/tmp/*|/var/folders/*|/tmp/*) ;; *) echo "iso: $W is not a temp dir" >&2; exit 99;; esac
+exec env -i HOME="$W/home" USER="${USER:-stress}" PATH="${ISO_PATH:-$W/fakebin:/usr/bin:/bin:/usr/sbin:/sbin}" TMPDIR="$W/tmp/" LANG=C.UTF-8 \
+  NO_COLOR=1 BUSBOY_NO_UI=1 TERM=dumb GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$W/home/.gitconfig" \
+  GH_FAKE_MODE="${GH_FAKE_MODE:-}" GIT_FAKE_MODE="${GIT_FAKE_MODE:-}" DOCKER_FAKE_MODE="${DOCKER_FAKE_MODE:-}" \
+  FAKE_DELAY="${FAKE_DELAY:-}" REAL_GIT="${REAL_GIT:-}" "$@"

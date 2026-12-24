@@ -1,0 +1,66 @@
+# GoReleaser config for busboy (goreleaser v2). The release workflow
+# (.github/workflows/release.yml) runs it on tags v*. Try it locally with:
+#   goreleaser release --snapshot --clean
+version: 2
+
+project_name: busboy
+
+before:
+  hooks:
+    - go mod download
+
+builds:
+  - id: busboy
+    main: ./cmd/busboy
+    binary: busboy
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    # Same commit, same binaries: file times come from the commit.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    # main.version is what busboy version and the update notice compare.
+    # main.telemetryEndpoint turns anonymous error reports on for this build;
+    # without it (the default) busboy never sends a report and never asks.
+    ldflags:
+      - -s -w
+      - -X main.version={{ .Version }}
+      - -X main.telemetryEndpoint={{ envOrDefault "BUSBOY_TELEMETRY_ENDPOINT" "" }}
+
+archives:
+  - id: busboy
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    # Every archive carries the license (FSL-1.1-MIT) and the README.
+    files:
+      - src: LICENSE.md
+        info:
+          mtime: "{{ .CommitDate }}"
+      - src: README.md
+        info:
+          mtime: "{{ .CommitDate }}"
+    builds_info:
+      mtime: "{{ .CommitDate }}"
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+# CHANGELOG.md has the release notes.
+changelog:
+  disable: true
+
+# The archives people download come from https://busboy.sh/dl/ (see
+# scripts/downloads.sh); the Homebrew formula comes from scripts/formula.sh.
+release:
+  github:
+    owner: burgoa-labs
+    name: busboy
+  prerelease: auto
+  draft: false
+  header: "What changed: [CHANGELOG.md](https://github.com/burgoa-labs/busboy/blob/{{ .Tag }}/CHANGELOG.md)"

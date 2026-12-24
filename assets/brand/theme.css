@@ -1,0 +1,42 @@
+/* busboy shared look (0.7.2): matches busboy.sh. Black and white chrome; colour is for meaning:
+   verdicts (green safe to clear, amber review, blue keep, violet in holding) and storage
+   categories. Every colour has a dark-mode value. Font stacks only, nothing is fetched. */
+:root{--paper:#ffffff;--ink:#111111;--mute:#5c5c5c;--line:#e8e8e8;--wash:#f2f2f2;--card:#fafafa;--pill:#ededed;--ring:#111111;
+--soft:var(--wash);--track:var(--pill);
+--ok:#7bc47f;--rv:#e2b25c;--okt:#2f7a3a;--rvt:#8a5a00;
+--v-rm:#7bc47f;--v-rv:#e2b25c;--v-kp:#8fb1dd;--v-ho:#a98be6;--v-ro:#a3a3a8;--v-nt:#d4d6db;--hatch:rgba(255,255,255,.55);
+--c-system_data:#8e8e93;--c-macos:#6e7b8f;--c-applications:#2f7cf6;--c-documents:#f5a524;--c-developer:#8b5cf6;--c-photos:#ec5a8c;--c-icloud:#38bdf8;--c-mail:#14b8a6;--c-messages:#5ec9b8;
+--g-app_data:#4c8df6;--g-caches:#38b2e8;--g-dependencies:#8b6cf0;--g-build:#f08a3c;--g-docker_vms:#6872e8;--g-ai_agents:#e8628f;--g-logs_temp:#22b3a3;--g-downloads:#e9a23b;--g-large_files:#e8695a;--g-other:#9a9aa0;
+--sans:"Geist","Schibsted Grotesk",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root{--paper:#0e0e0e;--ink:#f2f2f2;--mute:#a3a3a3;--line:#262626;--wash:#171717;--card:#141414;--pill:#232323;--ring:#f2f2f2;--okt:#8fd39a;--rvt:#f0c46a;
+--v-rm:#4f9a5c;--v-rv:#b8862e;--v-kp:#3f6aa8;--v-ho:#7c5cc4;--v-ro:#6b6b70;--v-nt:#3a3c42;--hatch:rgba(255,255,255,.28);
+--c-system_data:#a1a1a8;--c-macos:#8a97ab;--c-applications:#4b8ff8;--c-documents:#f7b443;--c-developer:#a07cf8;--c-photos:#f0739d;--c-icloud:#5ccafa;--c-mail:#2cc9b6;--c-messages:#7dd6c8;
+--g-app_data:#6aa1f8;--g-caches:#56c0ee;--g-dependencies:#a18af4;--g-build:#f4a061;--g-docker_vms:#8790ee;--g-ai_agents:#ee80a6;--g-logs_temp:#3fc6b6;--g-downloads:#efb55e;--g-large_files:#ee867a;--g-other:#8e8e95}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.bb-h1{font-size:36px;font-weight:400;letter-spacing:-.02em;line-height:1.15;margin:0}
+.bb-h2{font-size:28px;font-weight:400;letter-spacing:-.015em;line-height:1.2;margin:0}
+.bb-h3{font-size:17px;font-weight:500;letter-spacing:-.005em;margin:0}
+.bb-sub{font-size:14px;color:var(--mute)}
+.bb-card{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.bb-btn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:5px 13px;border-radius:999px;background:var(--pill);color:var(--ink);font:500 13px/1.3 var(--sans);white-space:nowrap}
+.bb-btn.pri{background:var(--ink);color:var(--paper)}
+.bb-btn:hover{opacity:.86}
+.bb-btn:disabled{opacity:.35;cursor:default}
+.bb-seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--pill)}
+.bb-seg button{all:unset;cursor:pointer;padding:5px 14px;border-radius:999px;font:500 13px/1.3 var(--sans);color:var(--mute);white-space:nowrap}
+.bb-seg button:hover{color:var(--ink)}
+.bb-seg button[aria-selected=true]{background:var(--ink);color:var(--paper)}
+.bb-btn:focus-visible,.bb-seg button:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.bb-tag{display:inline-block;padding:3px 9px;border-radius:999px;font:500 11.5px/1.1 var(--sans);background:var(--pill);color:var(--ink);white-space:nowrap}
+.bb-tag.ok{background:var(--ok);color:#111111}
+.bb-tag.rv{background:var(--rv);color:#111111}
+/* verdict swatches: the same colours as the treemap tiles */
+.sw.removable{background:var(--v-rm)}
+.sw.review{background:var(--v-rv)}
+.sw.keep{background:var(--v-kp) repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 3.5px)}
+.sw.report_only{background:var(--v-ro)}
+.sw.held{background:var(--v-ho)}
+.sw.none{background:var(--v-nt)}

@@ -1,0 +1,448 @@
+# Busboy default configuration (embedded in the binary; also at examples/default.yaml).
+# Copy to ~/.busboy/config.yaml or pass --config to customize.
+#
+# Config can only make results MORE conservative. Engine proofs always win:
+# unpushed/unique commits, dirty or untracked files, stashes, locks, live
+# processes and probe errors keep an item no matter what a category says.
+#
+# verdict:      removable | review | report_only
+# safety_class: S0 (user-owned, report only) .. S1 (regenerable) .. S4
+# Only S1 categories may use verdict: removable.
+#
+# block_if_running keeps a category's items while a process with one of those
+# names runs anywhere on the Mac (reason APP_RUNNING). A process working
+# inside the folder keeps it too (reason LIVE_SESSION).
+#
+# Time windows live in ~/.busboy/settings.json (JSON), not in this file:
+#   "protect_days": 14           projects with commits or file changes this
+#                                recently are Protected (-1 turns it off)
+#   "worktree_recent_days": 7    worktrees created or changed this recently
+#                                are Keep (RECENT_ACTIVITY). Whole days, 1 or
+#                                more; only the string "off" turns it off.
+#                                0 or negative means 1 day; empty, non-numeric
+#                                or unreadable values mean 7. Both warn.
+# Also there (0.8.0), never in this file:
+#   "update_check": false        no daily check for a newer busboy
+#   "error_reports": true        anonymous error reports (bb telemetry on|off)
+version: 1
+
+# Where Busboy looks for git worktrees (two-way discovery).
+worktree_roots:
+  - ~/.codex/worktrees
+  - ~/code/*-worktrees
+  - /tmp
+  - /private/tmp
+
+categories:
+  - id: caches.user
+    labels: {en: "App caches", es: "Cachés de apps"}
+    safety_class: S1
+    verdict: review
+    confirmed: true
+    reason: "Per-app cache folders. Apps rebuild them, but some hold downloads or offline data, so they are review only. Apple's own caches are skipped."
+    match:
+      paths: ["~/Library/Caches/*"]
+      exclude: ["~/Library/Caches/com.apple.*", "~/Library/Caches/go-build", "~/Library/Caches/Codex"]
+      type: dir
+
+  - id: caches.go_build
+    labels: {en: "Go build cache"}
+    safety_class: S1
+    verdict: removable
+    confirmed: true
+    reason: "Go's build cache. Go rebuilds it on the next build (go clean -cache does the same). Moved to holding first, so undo brings it back."
+    match:
+      paths: ["~/Library/Caches/go-build"]
+      type: dir
+
+  - id: caches.codex_app
+    labels: {en: "Codex app cache"}
+    safety_class: S1
+    verdict: removable
+    confirmed: true
+    reason: "The Codex app's download/browser cache. Codex refills it. Moved to holding first, so undo brings it back."
+    block_if_running: [Codex]
+    match:
+      paths: ["~/Library/Caches/Codex"]
+      type: dir
+
+  - id: caches.npm
+    labels: {en: "npm cache", es: "Caché de npm"}
+    safety_class: S1
+    verdict: removable
+    confirmed: false
+    reason: "npm's download cache. npm refills it on the next install. Kept while npm or node is running."
+    block_if_running: [npm, node]
+    match:
+      paths: ["~/.npm/_cacache"]
+      type: dir
+
+  - id: caches.bun
+    labels: {en: "Bun install cache", es: "Caché de instalación de Bun"}
+    safety_class: S1
+    verdict: removable
+    confirmed: false
+    reason: "Bun's package download cache. Bun refills it on the next install. Kept while bun is running."
+    block_if_running: [bun]
+    match:
+      paths: ["~/.bun/install/cache"]
+      type: dir
+
+  - id: caches.pnpm
+    labels: {en: "pnpm store", es: "Almacén de pnpm"}
+    safety_class: S1
+    verdict: removable
+    confirmed: false
+    reason: "pnpm's content-addressed store. pnpm refills it on the next install. Kept while pnpm is running."
+    block_if_running: [pnpm]
+    match:
+      paths: ["~/Library/pnpm/store", "~/.local/share/pnpm/store"]
+      type: dir
+
+  - id: caches.yarn
+    labels: {en: "Yarn cache", es: "Caché de Yarn"}
+    safety_class: S1
+    verdict: removable
+    confirmed: false
+    reason: "Yarn's download cache. Yarn refills it on the next install. Kept while yarn is running."
+    block_if_running: [yarn]
+    match:
+      paths: ["~/Library/Caches/Yarn", "~/.cache/yarn"]
+      type: dir
+
+  - id: logs.old
+    labels: {en: "Old logs", es: "Registros antiguos"}
+    safety_class: S1
+    verdict: review
+    confirmed: true
+    reason: "App logs untouched for 30 days. Useful only when debugging, so review."
+    match:
+      paths: ["~/Library/Logs/*"]
+      min_age_days: 30
+      type: any
+
+  - id: temp.old
+    labels: {en: "Old temp files", es: "Archivos temporales antiguos"}
+    safety_class: S1
+    verdict: review
+    group: temp
+    confirmed: true
+    reason: "Entries you own in /private/tmp (also /tmp) and your user temp folder (/private/var/folders/*/*/T, where $TMPDIR points), untouched for 7 days: folders, files and sockets, such as old test folders and go-build caches. Usually leftovers, but a running tool may still use one, so review. macOS clears unused temp files after 3 days, so busboy takes no credit for that space. Entries other users own are skipped."
+    match:
+      paths: ["/private/tmp/*", "/private/var/folders/*/*/T/*"]
+      min_age_days: 7
+      type: any
+
+  - id: caches.system_user
+    labels: {en: "App caches (user cache folder)", es: "Cachés de apps (carpeta de caché del usuario)"}
+    safety_class: S1
+    verdict: review
+    confirmed: true
+    reason: "Your per-user cache folder (/private/var/folders/*/*/C). Apps rebuild these caches, but some hold downloads, so they are review only. Entries other users own are skipped."
+    match:
+      paths: ["/private/var/folders/*/*/C/*"]
+      type: any
+
+  - id: app_data.chrome_model
+    labels: {en: "Chrome on-device AI model", es: "Modelo de IA local de Chrome"}
+    safety_class: S1
+    verdict: review
+    group: app_data
+    confirmed: true
+    reason: "Chrome's on-device model (OptGuideOnDeviceModel), in every Chrome profile. App data: Chrome may download it again. Review only, moved only by an explicit bb rm pick, never while Chrome runs."
+    block_if_running: ["Google Chrome", "Google Chrome Beta", "Google Chrome Canary"]
+    match:
+      paths:
+        - "~/Library/Application Support/Google/Chrome*/OptGuideOnDeviceModel"
+        - "~/Library/Application Support/Google/Chrome*/*/OptGuideOnDeviceModel"
+      type: dir
+
+  - id: app_data.notion
+    labels: {en: "Notion offline cache", es: "Caché sin conexión de Notion"}
+    safety_class: S1
+    verdict: review
+    group: app_data
+    confirmed: true
+    reason: "Notion's offline data and caches. App data: Notion may download it again, and pages kept for offline use are lost. Review only, moved only by an explicit bb rm pick, never while Notion runs."
+    block_if_running: [Notion]
+    match:
+      paths:
+        - "~/Library/Application Support/Notion/Partitions"
+        - "~/Library/Application Support/Notion/Cache"
+        - "~/Library/Application Support/Notion/Code Cache"
+        - "~/Library/Application Support/Notion/notion.db"
+      type: any
+
+  - id: app_data.large
+    labels: {en: "Large app data", es: "Datos de app grandes"}
+    safety_class: S1
+    verdict: review
+    group: app_data
+    confirmed: true
+    reason: "Any folder of 1 GB or more under ~/Library/Application Support or ~/Library/Caches that no other rule covers. App data: the app may download it again or lose offline content. Review only, moved only by an explicit bb rm pick, never while an app of that name runs. iPhone backups (MobileSync) are never listed."
+    match:
+      paths: ["~/Library/Application Support/*", "~/Library/Caches/*"]
+      exclude: ["~/Library/Application Support/MobileSync"]
+      min_size: 1GB
+      fallback: true
+      type: dir
+
+  - id: downloads.old
+    labels: {en: "Old downloads", es: "Descargas antiguas"}
+    safety_class: S0
+    verdict: report_only
+    confirmed: true
+    reason: "Downloads older than 90 days. Your files, so busboy only reports them and never cleans them."
+    match:
+      paths: ["~/Downloads/*"]
+      min_age_days: 90
+      type: any
+
+  - id: dev.node_modules
+    labels: {en: "Stale node_modules", es: "node_modules sin uso"}
+    safety_class: S1
+    verdict: review
+    confirmed: true
+    reason: "Dependency folders in projects idle for 30 days. Coming back means a reinstall, so they are removed only on purpose with bb rm."
+    match:
+      names: [node_modules]
+      roots: ["~/code", "~/Documents/code"]
+      max_depth: 4
+      require_gitignored: true
+      min_age_days: 30
+      type: dir
+
+  - id: dev.build_artifacts
+    labels: {en: "Build artifacts", es: "Artefactos de compilación"}
+    safety_class: S1
+    verdict: removable
+    confirmed: true
+    reason: "Gitignored build output (.next, .turbo, node_modules/.cache) idle for 3 days. The next build recreates it."
+    match:
+      names: [.next, .turbo, node_modules/.cache]
+      roots: ["~/code", "~/Documents/code"]
+      max_depth: 5
+      require_gitignored: true
+      min_age_days: 3
+      type: dir
+
+  # ---------------------------------------------------------------------------
+  # AI tool leftovers (0.6.0). confirmed: true means every path in the rule is
+  # defined by the tool's vendor (in its docs, or in its source code for open
+  # source tools), or is a standard folder of the framework
+  # the app is built on (Chromium caches inside an Electron app's data folder,
+  # and the CachedData, CachedExtensionVSIXs and logs folders of VS Code-based
+  # editors). Rules with any undocumented path are confirmed: false and ship
+  # with enabled: false (off by default). Caches and logs are safe to clear;
+  # transcripts, chat history and anything holding your content is review only
+  # (never in quick, clean or done). Config, auth and credential files are never
+  # matched or listed.
+  # ---------------------------------------------------------------------------
+  - id: ai.claude_code_cache
+    labels: {en: "Claude Code cache and scratch"}
+    safety_class: S1
+    verdict: removable
+    confirmed: true
+    reason: "Claude Code's cache, debug, paste and shell-snapshot folders. Claude Code recreates them. Only entries untouched for 7 days."
+    match:
+      paths: ["~/.claude/cache/*", "~/.claude/debug/*", "~/.claude/paste-cache/*", "~/.claude/shell-snapshots/*"]
+      min_age_days: 7
+      type: any
+
+  - id: ai.claude_code_statsig
+    labels: {en: "Claude Code telemetry and IDE cache"}
+    safety_class: S1
+    verdict: removable
+    enabled: false
+    confirmed: false
+    reason: "Older Claude Code versions kept feature-flag caches (statsig) and IDE lock files here. Claude Code documents statsig as a legacy folder, but not ide, so off by default."
+    match:
+      paths: ["~/.claude/statsig/*", "~/.claude/ide/*"]
+      min_age_days: 7
+      type: any
+
+  - id: ai.claude_code_todos
+    labels: {en: "Claude Code todo lists"}
+    safety_class: S2
+    verdict: review
+    enabled: false
+    confirmed: true
+    reason: "Per-session todo lists from older Claude Code versions. Claude Code documents this as a legacy folder it no longer writes to, so it only exists on old installs: off by default. Your content, so review only."
+    match:
+      paths: ["~/.claude/todos/*"]
+      min_age_days: 30
+      type: any
+
+  - id: ai.claude_code_transcripts
+    labels: {en: "Claude Code transcripts"}
+    safety_class: S2
+    verdict: review
+    confirmed: true
+    reason: "Claude Code conversation transcripts and auto memory, one folder per project. Resume, history and memory need them, so review only; quick, clean and done never touch them."
+    match:
+      paths: ["~/.claude/projects/*"]
+      min_age_days: 30
+      type: dir
+
+  - id: ai.claude_code_file_history
+    labels: {en: "Claude Code file checkpoints"}
+    safety_class: S2
+    verdict: review
+    confirmed: true
+    reason: "Claude Code's per-session file checkpoints (rewind). Copies of your files, so review only."
+    match:
+      paths: ["~/.claude/file-history/*"]
+      min_age_days: 30
+      type: dir
+
+  - id: ai.claude_desktop_cache
+    labels: {en: "Claude desktop app cache"}
+    safety_class: S1
+    verdict: removable
+    block_if_running: [Claude]
+    confirmed: true
+    reason: "Browser-engine caches of the Claude desktop app (HTTP, code and GPU caches). The app rebuilds them. Kept while Claude is running."
+    match:
+      paths:
+        - "~/Library/Application Support/Claude/Cache"
+        - "~/Library/Application Support/Claude/Cache.noindex"
+        - "~/Library/Application Support/Claude/Code Cache"
+        - "~/Library/Application Support/Claude/GPUCache"
+        - "~/Library/Application Support/Claude/DawnGraphiteCache"
+        - "~/Library/Application Support/Claude/DawnWebGPUCache"
+        - "~/Library/Application Support/Claude/GraphiteDawnCache"
+        - "~/Library/Application Support/Claude/GPUPersistentCache"
+      type: dir
+
+  - id: ai.claude_desktop_logs
+    labels: {en: "Claude desktop app logs"}
+    safety_class: S1
+    verdict: removable
+    confirmed: true
+    reason: "Claude desktop app and MCP server logs untouched for 14 days. Only useful when debugging."
+    match:
+      paths: ["~/Library/Logs/Claude/*"]
+      min_age_days: 14
+      type: any
+
+  - id: ai.codex_cache
+    labels: {en: "Codex cache and temp"}
+    safety_class: S1
+    verdict: removable
+    confirmed: true
+    reason: "Codex's cache and temp folders. Codex recreates them. Only entries untouched for 7 days."
+    match:
+      paths: ["~/.codex/cache/*", "~/.codex/.tmp/*"]
+      min_age_days: 7
+      type: any
+
+  - id: ai.codex_logs
+    labels: {en: "Codex logs"}
+    safety_class: S1
+    verdict: removable
+    enabled: false
+    confirmed: true
+    reason: "Plain-text logs from older Codex versions. Current Codex removes its legacy log file itself at startup, so off by default."
+    match:
+      paths: ["~/.codex/log/*"]
+      min_age_days: 14
+      type: any
+
+  - id: ai.codex_sessions
+    labels: {en: "Codex session transcripts"}
+    safety_class: S2
+    verdict: review
+    confirmed: true
+    reason: "Codex conversation transcripts, one folder per day, plus archived sessions. Resume needs them, so review only."
+    match:
+      paths: ["~/.codex/sessions/*/*/*", "~/.codex/archived_sessions/*"]
+      min_age_days: 30
+      type: any
+
+  - id: ai.cursor_app_cache
+    labels: {en: "Cursor app cache"}
+    safety_class: S1
+    verdict: removable
+    block_if_running: [Cursor]
+    confirmed: true
+    reason: "Browser-engine caches of the Cursor app (HTTP, code and GPU caches, downloaded extension packages). Cursor rebuilds them. Kept while Cursor is running."
+    match:
+      paths:
+        - "~/Library/Application Support/Cursor/Cache"
+        - "~/Library/Application Support/Cursor/Code Cache"
+        - "~/Library/Application Support/Cursor/GPUCache"
+        - "~/Library/Application Support/Cursor/DawnGraphiteCache"
+        - "~/Library/Application Support/Cursor/DawnWebGPUCache"
+        - "~/Library/Application Support/Cursor/CachedExtensionVSIXs"
+      type: dir
+
+  - id: ai.cursor_cached_data
+    labels: {en: "Cursor compiled-code cache"}
+    safety_class: S1
+    verdict: removable
+    confirmed: true
+    reason: "Compiled code cache, one folder per Cursor version. Folders untouched for 7 days belong to versions you no longer run."
+    match:
+      paths: ["~/Library/Application Support/Cursor/CachedData/*"]
+      min_age_days: 7
+      type: dir
+
+  - id: ai.cursor_logs
+    labels: {en: "Cursor logs"}
+    safety_class: S1
+    verdict: removable
+    confirmed: true
+    reason: "Cursor's per-launch log folders untouched for 7 days."
+    match:
+      paths: ["~/Library/Application Support/Cursor/logs/*"]
+      min_age_days: 7
+      type: dir
+
+  - id: ai.cursor_worktrees
+    labels: {en: "Cursor agent worktrees"}
+    safety_class: S2
+    verdict: review
+    enabled: false
+    confirmed: false
+    reason: "Worktrees Cursor's background agents create. Each gets the full git checks, so unpushed work is kept. Cursor's docs do not give this location, so off by default."
+    match:
+      paths: ["~/.cursor/worktrees/*/*"]
+      type: dir
+
+  - id: ai.conductor_workspaces
+    labels: {en: "Conductor workspaces"}
+    safety_class: S2
+    verdict: review
+    confirmed: true
+    reason: "Conductor's per-agent workspaces (git worktrees), where Conductor's docs place them. Each gets the full git checks, so unpushed work is kept; review only."
+    match:
+      paths: ["~/conductor/workspaces/*/*"]
+      type: dir
+
+  - id: ai.windsurf_cache
+    labels: {en: "Windsurf app cache and logs"}
+    safety_class: S1
+    verdict: removable
+    block_if_running: [Windsurf]
+    enabled: false
+    confirmed: true
+    reason: "Browser-engine caches and logs of the Windsurf editor (the same VS Code layout as Cursor). Off by default until it has the same per-folder age limits as the Cursor rules."
+    match:
+      paths:
+        - "~/Library/Application Support/Windsurf/Cache"
+        - "~/Library/Application Support/Windsurf/Code Cache"
+        - "~/Library/Application Support/Windsurf/GPUCache"
+        - "~/Library/Application Support/Windsurf/CachedData/*"
+        - "~/Library/Application Support/Windsurf/logs/*"
+      type: dir
+
+  - id: ai.openclaw_leftovers
+    labels: {en: "OpenClaw leftovers"}
+    safety_class: S2
+    verdict: review
+    enabled: false
+    confirmed: false
+    reason: "What an OpenClaw uninstall can leave behind. It may hold your config, so review only. These paths are not documented upstream, so off by default."
+    match:
+      paths: ["~/.openclaw", "~/Library/Logs/openclaw"]
+      type: any

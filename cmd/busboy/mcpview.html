@@ -1,0 +1,95 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>busboy</title>
+<style>
+__BUSBOY_THEME__
+body{padding:16px;font-size:14px}
+h1{font-size:22px;font-weight:400;letter-spacing:-.015em;line-height:1.2;margin:0 0 2px;overflow-wrap:anywhere}
+.sub{color:var(--mute);font-size:13px;margin-bottom:14px}
+.vol{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:0 0 12px}
+.vh{display:flex;gap:8px;align-items:baseline;white-space:nowrap}.vh .nm{font-weight:500;font-size:15px;overflow:hidden;text-overflow:ellipsis;min-width:0}.vh .of{margin-left:auto;color:var(--mute);flex:none;font-size:13px}.vh .of b{color:var(--ink);font-size:20px;font-weight:400;letter-spacing:-.02em}
+.bar{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--pill);margin:12px 0 6px}.bar i{display:block;height:100%;min-width:2px}.bar i+i{box-shadow:-2px 0 0 var(--card)}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;margin-top:10px}.cat{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0;font-size:13px}.cat .sw{width:9px;height:9px;border-radius:2px}.cat .n{flex:1}.cat b{font-weight:500}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:4px 0 12px}
+.panel .ph{padding:10px 18px 4px;font:500 11px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rows{padding:0 14px 8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 160px 76px;gap:12px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line);font:12.5px/1.35 var(--mono)}
+.row:last-child{border-bottom:0}
+.row .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .s{text-align:right;color:var(--ink)}.row .t{display:block;color:var(--mute);font-size:11.5px}
+.row .bar{margin:0;background:var(--pill);height:6px}
+.empty{padding:14px 4px;color:var(--mute);font:12.5px var(--mono)}
+.row.go{cursor:pointer}.row.go:hover{background:var(--wash)}
+.crumbs{margin-bottom:8px}
+.crumbs button{all:unset;cursor:pointer;padding:4px 12px;border-radius:999px;background:var(--pill);color:var(--ink);font:500 12.5px/1.3 var(--sans)}
+.crumbs button:hover{opacity:.86}
+.crumbs button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.note{color:var(--mute);font-size:12.5px;margin-top:12px}
+.note b{font-family:var(--mono);font-weight:500;color:var(--ink)}
+@media (max-width:520px){.cats{grid-template-columns:1fr}.row{grid-template-columns:minmax(0,1fr) 70px 64px}}
+</style></head><body><div id="app"><div class="sub">Waiting for busboy…</div></div>
+<script>
+// same colours as the map page: one per storage category (--c-*), busboy category (--g-*) and verdict (--v-*). Read-only: no actions here.
+function CC(id){return"var(--c-"+String(id).replace(/[^a-z_]/g,"")+",var(--mute))"}
+function GC(id){return"var(--g-"+String(id).replace(/[^a-z_]/g,"")+",var(--mute))"}
+var VC={removable:"var(--v-rm)",review:"var(--v-rv)",report_only:"var(--v-ro)",keep:"var(--v-kp)"},PLAIN="var(--v-ro)";
+function panel(title,inner){return'<div class="panel"><div class="ph">'+esc(title)+'</div><div class="rows">'+(inner||'<div class="empty">Nothing to show here.</div>')+"</div></div>"}
+function fmt(n){if(!n)return"0 B";var u=["B","KB","MB","GB","TB"],i=0;while(n>=1000&&i<4){n/=1000;i++}return(i?n.toFixed(1):n)+" "+u[i]}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var nextId=1,pending={},visited=[];
+function send(m){window.parent.postMessage(m,"*")}
+function request(method,params){var id=nextId++;send({jsonrpc:"2.0",id:id,method:method,params:params});return new Promise(function(ok,no){pending[id]={ok:ok,no:no}})}
+window.addEventListener("message",function(e){var m=e.data;if(!m||m.jsonrpc!=="2.0")return;
+  if(m.id!=null&&pending[m.id]){var p=pending[m.id];delete pending[m.id];m.error?p.no(m.error):p.ok(m.result);return}
+  if(m.method==="ui/notifications/tool-result"&&m.params)show(m.params.structuredContent)});
+function bar(segs,total){return'<div class="bar">'+segs.filter(function(s){return s.n>0}).map(function(s){return'<i style="width:'+(s.n/total*100).toFixed(2)+'%;background:'+s.c+'"></i>'}).join("")+"</div>"}
+function rows(list,max){return list.map(function(r){return'<div class="row'+(r.go?' go" data-path="'+esc(r.go):'')+'"><span class="l">'+esc(r.l)+(r.t?'<span class="t">'+esc(r.t)+"</span>":"")+"</span>"+bar([{n:r.n,c:r.c}],max||1)+'<span class="s">'+fmt(r.n)+"</span></div>"}).join("")}
+function storage(S){var h="<h1>Storage</h1>";(S.volumes||[]).forEach(function(v){
+  var segs=v.boot&&S.categories?S.categories.map(function(c){return{n:c.bytes,c:CC(c.id)}}):[{n:v.used,c:"var(--ink)"}];
+  h+='<div class="vol"><div class="vh"><span class="nm">'+esc(v.name)+'</span><span class="of"><b>'+fmt(v.used)+"</b> of "+fmt(v.capacity)+"</span></div>"+bar(segs,v.capacity)+'<div class="sub">'+fmt(v.free+(v.purgeable||0))+" free</div>";
+  if(v.boot&&S.categories){h+='<div class="cats">'+S.categories.slice().sort(function(a,b){return b.bytes-a.bytes}).map(function(c){return'<div class="cat"><i class="sw" style="background:'+CC(c.id)+'"></i><span class="n">'+esc(c.label)+"</span><b>"+(c.basis==="not_measured"?"protected":(c.basis==="estimated"?"≈ ":"")+fmt(c.bytes))+"</b></div>"}).join("")+"</div>"}
+  h+="</div>"});
+  if(S.busboy&&S.busboy.length){var max=0;S.busboy.forEach(function(g){max=Math.max(max,g.bytes)});h+="<h1 style='margin-top:22px'>busboy categories</h1><div class='sub'>what busboy found, by type</div>"+panel("bb storage \u00b7 categories",rows(S.busboy.map(function(g){return{l:g.label,t:g.removable?fmt(g.removable)+" safe to clear":(g.review?fmt(g.review)+" to review":""),n:g.bytes,c:GC(g.id)}}),max))}
+  return h}
+function show(d){if(!d)return;var el=document.getElementById("app"),h="";
+  if(d.view==="storage")h=storage(d.storage);
+  else if(d.view==="map"){var max=0;(d.tiles||[]).forEach(function(t){max=Math.max(max,t.size)});
+    h='<div class="crumbs">'+(visited.length?'<button id="back">← Back</button>':"")+"</div><h1>"+esc(d.path)+'</h1><div class="sub">'+fmt(d.size)+" · click a folder to open it</div>"+panel("bb map \u00b7 "+d.path+", "+fmt(d.size),rows((d.tiles||[]).map(function(t){return{l:t.name+(t.kind==="dir"?"/":""),t:t.held_back?"Held back":(t.verdict==="removable"?"safe to clear":(t.verdict==="review"?"review":"")),n:t.size,c:VC[t.held_back?"keep":t.verdict]||PLAIN,go:t.kind==="dir"?t.path:""}}),max))}
+  else if(d.view==="scan"){var T=d.report.totals,bv=T.bytes_by_verdict||{},counts=T.by_verdict||{},m=0;
+    var list=[
+      {l:"Safe to clear",count:T.safe_to_clear_items,n:T.safe_to_clear_bytes,c:VC.removable},
+      {l:"Held back",count:T.held_back_items,n:T.held_back_bytes,c:VC.keep},
+      {l:"Review",count:counts.review,n:bv.review,c:VC.review},
+      {l:"Just so you know",count:counts.report_only,n:bv.report_only,c:VC.report_only},
+      {l:"Keep",count:counts.keep,n:bv.keep,c:VC.keep}
+    ].filter(function(r){return r.count>0});
+    list.forEach(function(r){m=Math.max(m,r.n);r.t=r.count+(r.count===1?" item":" items")});
+    h="<h1>busboy scan</h1><div class='sub'>"+T.items+" items · "+fmt(T.bytes)+" found</div>"+((d.incomplete||d.report.incomplete)?"<div class='note'><b>The scan is partial</b> (it hit its time budget or could not read some folders), so it may have missed items.</div>":"")+panel("bb scan",rows(list,m))}
+  else if(d.view==="clean_plan"){var P=d.plan,mx=0;(P.items||[]).forEach(function(i){mx=Math.max(mx,i.size_bytes)});
+    h="<h1>busboy clean · plan</h1><div class='sub'>"+(P.items||[]).length+" items · "+fmt(P.bytes)+" would move to holding. Dry run: nothing moved.</div>"+panel("bb clean --dry-run",rows((P.items||[]).map(function(i){return{l:i.path,t:i.label||i.kind,n:i.size_bytes,c:VC[i.verdict]||PLAIN}}),mx))+(d.incomplete?"<div class='note'><b>The scan is partial</b> (it hit its time budget or could not read some folders), so this plan may be missing items.</div>":"")+(d.command?"<div class='note'>To do it, run <b>"+esc(d.command)+"</b> in a terminal. <b>busboy undo</b> puts it back; <b>busboy empty</b> frees the space.</div>":"<div class='note'>No command is offered for this plan. Run the dry run again once a scan completes; never run a broader <b>clean --yes</b> instead.</div>")}
+  else if(d.view==="session_status"){var ss=d.open_sessions||[],pr=d.protected||[],pn=d.pinned||[];
+    h="<h1>busboy sessions</h1><div class='sub'>"+ss.length+" open · "+fmt(d.free_bytes)+" free</div>"+
+      panel("open sessions",ss.map(function(x){return'<div class="row"><span class="l">'+esc(x.project||"(no project)")+'<span class="t">'+esc(x.label||"")+" · since "+esc(x.started)+"</span></span></div>"}).join(""))+
+      panel("protected (in use)",pr.map(function(x){return'<div class="row"><span class="l">'+esc(x.path)+'<span class="t">'+esc(x.why)+"</span></span></div>"}).join(""))+
+      panel("pinned",pn.map(function(x){return'<div class="row"><span class="l">'+esc(x.path||x)+"</span></div>"}).join(""))}
+  else if(d.view==="stats"){var S=d.stats||{},mx2=0;(S.by_category||[]).forEach(function(g){mx2=Math.max(mx2,g.bytes)});
+    h="<h1>busboy stats</h1><div class='sub'>"+fmt(S.freed_bytes)+" deleted for good · "+fmt(S.holding_bytes)+" in holding (space freed after busboy empty)</div>"+
+      panel("by category",rows((S.by_category||[]).map(function(g){return{l:g.name,t:g.items+(g.items===1?" item":" items"),n:g.bytes,c:GC(g.name)}}),mx2))+
+      ((S.errors||[]).length?"<div class='note'>"+esc(S.errors.join("; "))+"</div>":"")}
+  else if(d.view==="docker_report"){var D=d.docker||{},mx3=0;(D.types||[]).forEach(function(t){mx3=Math.max(mx3,t.size)});
+    h="<h1>busboy docker</h1><div class='sub'>"+(D.state==="ok"?fmt(D.total_bytes)+" used · "+fmt(D.reclaimable_bytes)+" reclaimable":esc(D.note||D.state))+"</div>"+
+      panel("by type",rows((D.types||[]).map(function(t){return{l:t.type,t:fmt(t.reclaimable)+" reclaimable",n:t.size,c:"var(--v-kp)"}}),mx3))+"<div class='note'>busboy never runs docker prune or rm.</div>"}
+  else if(d.view==="auto_status"){var A=d.auto||{};
+    h="<h1>busboy auto</h1><div class='sub'>"+(A.on?"on · daily at "+esc((A.config||{}).time):"off")+"</div>"+
+      panel("last run",A.last_run?'<div class="row"><span class="l">'+esc(A.last_run.at||"")+'<span class="t">'+fmt(A.last_run.safe_to_clear_bytes)+" safe to clear · "+fmt(A.last_run.free_bytes)+" free</span></span></div>":"")}
+  else if(d.view==="volumes"){var V=d.volumes||[],mx4=0;V.forEach(function(v){mx4=Math.max(mx4,v.capacity)});
+    h="<h1>busboy volumes</h1><div class='sub'>"+V.length+" volumes</div>"+panel("volumes",rows(V.map(function(v){return{l:v.name,t:v.mount+" · "+v.state,n:v.used,c:"var(--ink)"}}),mx4))}
+  else h="<h1>busboy</h1><div class='sub'>This result has no chart; see the text.</div>";
+  h+='<div class="note">busboy · read-only</div>';el.innerHTML=h;
+  var b=document.getElementById("back");if(b)b.onclick=function(){var prev=visited.pop();if(prev)open(prev,true)};
+  el.querySelectorAll(".row.go").forEach(function(r){r.onclick=function(){visited.push(d.path);open(r.getAttribute("data-path"))}})}
+function fail(msg){document.getElementById("app").insertAdjacentHTML("beforeend",'<div class="note err">'+esc(msg)+"</div>")}
+function open(path){request("tools/call",{name:"map",arguments:{path:path}}).then(function(r){
+  if(r&&r.isError){fail(((r.content||[])[0]||{}).text||"busboy: that folder could not be mapped");return}
+  show(r&&r.structuredContent)}).catch(function(e){fail(e&&e.message||e)})}
+request("ui/initialize",{appCapabilities:{availableDisplayModes:["inline"]},appInfo:{name:"busboy",version:"1"},protocolVersion:"2026-01-26"}).then(function(){send({jsonrpc:"2.0",method:"ui/notifications/initialized",params:{}})}).catch(function(){});
+</script></body></html>

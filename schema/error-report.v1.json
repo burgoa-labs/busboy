@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "busboy.error.v1",
+  "title": "Anonymous error report",
+  "description": "Everything busboy sends when error reports are on (bb telemetry on) and the build has a report endpoint; bb telemetry status lists these fields under sends. Nothing else is ever sent: no paths, folder or repo names, user or host names, sizes, flags, arguments, stack frames or error text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "install_id", "version", "os", "arch", "command", "kind", "exit_code"],
+  "properties": {
+    "schema": { "const": "busboy.error.v1" },
+    "install_id": { "type": "string", "pattern": "^[0-9a-f]{32}$", "description": "random; bb telemetry off deletes it" },
+    "version": { "type": "string", "pattern": "^([0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}(-(dev|alpha|beta|rc|next)(\\.?[0-9]{1,4})?)?|unknown)$", "description": "strict x.y.z[-pre]; never a commit or build suffix (else unknown)" },
+    "os": { "type": "string" },
+    "arch": { "type": "string" },
+    "command": { "type": "string", "description": "a busboy command name, never its arguments" },
+    "kind": {
+      "enum": ["panic", "config", "bad_json", "disk_full", "permission", "timeout", "locked", "incomplete", "not_found", "network", "other"],
+      "description": "decided on this computer from the error's type where it happened, never from its text; usage mistakes and refusals (usage, refused, usage_or_refused) are never sent"
+    },
+    "exit_code": { "type": "integer", "minimum": 1, "maximum": 255 }
+  }
+}

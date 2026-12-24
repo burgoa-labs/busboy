@@ -1,0 +1,150 @@
+#!/bin/sh
+# busboy installer, served at https://busboy.sh/install
+#
+#   curl -fsSL https://busboy.sh/install | sh
+#
+# Downloads the busboy release for this computer from busboy.sh, checks its
+# SHA-256 against the release's checksums.txt, and puts busboy and its short
+# alias bb in ~/.local/bin. It needs no admin rights and edits no shell files.
+#
+#   BUSBOY_VERSION=1.0.0       install that version instead of the latest
+#   BUSBOY_INSTALL_DIR=~/bin   install somewhere else
+#   BUSBOY_BASE_URL=...        download from another host (used by the tests)
+
+set -eu
+
+tmp=""
+staged=""
+
+say() { printf '%s\n' "$*"; }
+fail() {
+	printf 'busboy install: %s\n' "$*" >&2
+	exit 1
+}
+have() { command -v "$1" >/dev/null 2>&1; }
+
+cleanup() {
+	if [ -n "$tmp" ]; then rm -rf "$tmp"; fi
+	if [ -n "$staged" ]; then rm -f "$staged"; fi
+}
+
+# fetch URL FILE
+fetch() {
+	if have curl; then
+		case $1 in
+		https://*) curl -fsSL --proto '=https' --tlsv1.2 --retry 2 -o "$2" "$1" ;;
+		*) curl -fsSL -o "$2" "$1" ;;
+		esac
+	elif have wget; then
+		wget -q -O "$2" "$1"
+	else
+		fail "needs curl or wget"
+	fi
+}
+
+sha256() {
+	if have shasum; then
+		shasum -a 256 "$1" | awk '{print $1}'
+	elif have sha256sum; then
+		sha256sum "$1" | awk '{print $1}'
+	elif have openssl; then
+		openssl dgst -sha256 "$1" | awk '{print $NF}'
+	else
+		fail "can't check the download: needs shasum, sha256sum or openssl"
+	fi
+}
+
+main() {
+	base=${BUSBOY_BASE_URL:-https://busboy.sh}
+	base=${base%/}
+
+	case $(uname -s) in
+	Darwin) os=darwin ;;
+	Linux) os=linux ;;
+	*) fail "busboy runs on macOS and Linux, not $(uname -s)" ;;
+	esac
+	case $(uname -m) in
+	arm64 | aarch64) arch=arm64 ;;
+	x86_64 | amd64) arch=amd64 ;;
+	*) fail "there is no busboy build for $(uname -m)" ;;
+	esac
+	# A shell running under Rosetta reports x86_64 on Apple silicon.
+	if [ "$os" = darwin ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ]; then
+		arch=arm64
+	fi
+
+	dir=${BUSBOY_INSTALL_DIR:-}
+	if [ -z "$dir" ]; then
+		[ -n "${HOME:-}" ] || fail "HOME isn't set; set BUSBOY_INSTALL_DIR"
+		dir=$HOME/.local/bin
+	fi
+
+	trap cleanup EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+	tmp=$(mktemp -d) || fail "can't create a temporary folder"
+
+	version=${BUSBOY_VERSION:-}
+	if [ -z "$version" ]; then
+		fetch "$base/dl/latest" "$tmp/latest" || fail "can't reach $base"
+		version=$(tr -d '[:space:]' <"$tmp/latest")
+	fi
+	version=${version#v}
+	case $version in
+	'' | *[!0-9A-Za-z.-]*) fail "unexpected version: $version" ;;
+	esac
+
+	file=busboy_${version}_${os}_${arch}.tar.gz
+	say "Downloading busboy $version ($os $arch)"
+	fetch "$base/dl/v$version/$file" "$tmp/$file" || fail "can't download $base/dl/v$version/$file"
+	fetch "$base/dl/v$version/checksums.txt" "$tmp/checksums.txt" || fail "can't download the checksums for $version"
+
+	want=$(awk -v f="$file" '$2 == f {print $1}' "$tmp/checksums.txt")
+	[ -n "$want" ] || fail "checksums.txt has no entry for $file"
+	got=$(sha256 "$tmp/$file")
+	[ "$want" = "$got" ] || fail "the download doesn't match its checksum; nothing was installed"
+
+	tar -xzf "$tmp/$file" -C "$tmp" busboy || fail "can't unpack $file"
+
+	mkdir -p "$dir" || fail "can't create $dir"
+	[ ! -d "$dir/busboy" ] || fail "$dir/busboy is a folder"
+	staged=$dir/.busboy-install-$$
+	cp "$tmp/busboy" "$staged" || fail "can't write to $dir"
+	chmod 755 "$staged"
+	"$staged" --version >/dev/null 2>&1 || fail "the download doesn't run on this computer; nothing was installed"
+	mv -f "$staged" "$dir/busboy" || fail "can't write to $dir"
+	staged=""
+
+	# bb is a short alias. Another program may own the name (Babashka does).
+	alias=bb
+	if [ -L "$dir/bb" ] && [ "$(basename "$(readlink "$dir/bb")")" = busboy ]; then
+		: # already ours
+	elif [ -e "$dir/bb" ] || [ -L "$dir/bb" ]; then
+		alias=busboy
+		say "Left $dir/bb alone: it belongs to another program. Use busboy instead."
+	else
+		ln -s busboy "$dir/bb"
+	fi
+
+	say "Installed $("$dir/busboy" --version) in $dir"
+
+	start=$alias
+	case ":${PATH:-}:" in
+	*":$dir:"*)
+		first=$(command -v "$alias" 2>/dev/null || true)
+		if [ -n "$first" ] && [ "$first" != "$dir/$alias" ]; then
+			say "Note: $first comes first on your PATH, so $alias runs that one."
+			start=$dir/$alias
+		fi
+		;;
+	*)
+		say ""
+		say "$dir isn't on your PATH yet. Add this line to your shell profile (~/.zshrc on a Mac), then open a new terminal:"
+		say "  export PATH=\"$dir:\$PATH\""
+		;;
+	esac
+	say ""
+	say "Start with:  $start scan"
+}
+
+main "$@"

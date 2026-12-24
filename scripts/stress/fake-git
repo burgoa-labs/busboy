@@ -1,0 +1,8 @@
+#!/bin/bash
+# git shim for the busboy stress harness: slow adds FAKE_DELAY to every call; hang makes
+# "git status" never answer while a child keeps stdout open (a stuck hook or fsmonitor).
+case "$GIT_FAKE_MODE" in
+  slow) sleep "${FAKE_DELAY:-1}" ;;
+  hang) for a in "$@"; do if [ "$a" = status ]; then (exec -a busboy-stress-marker sleep 300) & exec -a busboy-stress-marker sleep 300; fi; done ;;
+esac
+exec "$REAL_GIT" "$@"

@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- head:start -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:site_name" content="busboy">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://busboy.sh/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/assets/site.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('bb-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
+<!-- head:end -->
+<title>Docs · busboy</title>
+<meta name="description" content="Install busboy, clean up after AI coding agents, and every command, safety rule and setting.">
+<meta property="og:title" content="busboy docs">
+<meta property="og:description" content="Install, quickstart, every command, sessions, agents and MCP, safety and undo, automations, volumes and config.">
+<meta property="og:url" content="https://busboy.sh/docs/">
+</head>
+<body>
+<!-- header:start -->
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="/"><img class="mark-l" src="/assets/mark.svg" alt="" width="22" height="22"><img class="mark-d" src="/assets/mark-dark.svg" alt="" width="22" height="22">busboy</a>
+<nav class="nav" aria-label="Main"><a href="/docs/" aria-current="page">Docs</a><a href="/changelog/">Changelog</a><a class="hide-s" href="https://github.com/burgoa-labs/busboy">GitHub</a>
+<button class="iconbtn" id="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path class="i-moon" d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1Z"/></svg></button>
+<a class="btn pri sm" href="/docs/#install">Install</a></nav>
+</div></header>
+<!-- header:end -->
+<main id="main" class="doc">
+<nav class="toc" aria-label="On this page">
+<a href="#install">Install</a>
+<a href="#quickstart">Quickstart</a>
+<a href="#commands">Commands</a>
+<a href="#sessions">Sessions and protection</a>
+<a href="#agents">Agents and MCP</a>
+<a href="#safety">Safety, holding and undo</a>
+<a href="#auto">Automations</a>
+<a href="#volumes">Other volumes</a>
+<a href="#config">Config</a>
+</nav>
+<article class="prose">
+<h1>busboy docs</h1>
+<p class="lead">busboy finds the disk space AI coding agents leave behind on your Mac: old worktrees, caches, build output and logs. It explains every item, moves what you pick to a holding folder, and puts it back with <code>bb undo</code>. <code>bb</code> is short for <code>busboy</code>; every command works with either name.</p>
+
+<h2 id="install">Install</h2>
+<pre><code>brew install burgoa-labs/tap/busboy                          # Homebrew
+curl -fsSL https://busboy.sh/install | sh                  # install script
+go install github.com/burgoa-labs/busboy/cmd/busboy@latest   # Go</code></pre>
+<p>busboy is for macOS. From a checkout of the repo today:</p>
+<pre><code>make install     # builds ~/go/bin/busboy and the bb symlink
+bb --version</code></pre>
+<p>Make sure <code>~/go/bin</code> is on your <code>PATH</code>. Run <code>bb access</code> once if you want Mail and Messages counted: macOS hides them until your terminal app has Full Disk Access.</p>
+
+<h2 id="quickstart">Quickstart</h2>
+<pre><code>bb              # the full-screen app in a terminal (/ lists commands)
+bb now          # free disk, what's safe to clean, what's in holding, the next step
+bb scan         # every item with a verdict and the reason (read-only)
+bb quick        # move only the safe items to holding, after a y/N
+bb review       # a numbered list with stable ids
+bb rm 3 7 --review 7f3a2c   # move items 3 and 7 of that list to holding (asks first)
+bb undo         # put the last batch back
+bb map          # the treemap: where your space went</code></pre>
+<p>Every item gets one of four verdicts. Decisions are deny-by-default: missing evidence or a failed check means keep.</p>
+<table>
+<tr><th>Verdict</th><th>Meaning</th></tr>
+<tr><td>🧹 safe to clear</td><td>Positive proof it's safe, for example every commit is on a remote and the tree is clean, or a cache that rebuilds itself.</td></tr>
+<tr><td>👀 review</td><td>Probably fine; a person should look. Moves only when you name it.</td></tr>
+<tr><td>📄 report only</td><td>Shown for awareness, like old downloads. busboy never offers to remove it.</td></tr>
+<tr><td>🔒 keep</td><td>Holds work only you have, or is in use right now.</td></tr>
+</table>
+<p>Nothing is deleted by <code>quick</code>, <code>clean</code>, <code>rm</code> or <code>undo</code>. They move items to <code>~/.busboy/holding</code> on the same disk, which frees no space until you run <code>bb empty</code>.</p>
+
+<h2 id="commands">Commands</h2>
+<p>Generated from <code>busboy help</code>. Click a command for its full help.</p>
+<!-- commands:start -->
+<div class="cmdgrp"><h3 id="g-everyday">Everyday</h3>
+<details class="cmdref" id="cmd-now"><summary><code>bb now</code><span>Where things are now: free disk, safe to clean, holding, next step</span></summary><pre><code>Where things are now: free disk, safe to clean, holding, next step.
+
+Usage: busboy now [flags]
+
+A short report, about ten lines. Read-only.
+
+Flags:
+  --json            machine-readable output
+  --budget duration time limit for the scan (default 90s; 0 for no limit)
+  --config file     use a custom rule file
+  --roots a,b       folders to search for worktrees
+
+Examples:
+  bb now
+  bb now --json</code></pre></details>
+<details class="cmdref" id="cmd-quick"><summary><code>bb quick</code><span>Clean the safe items: shows the plan, asks y/N, moves them to holding</span></summary><pre><code>Clean the safe items: shows the plan, asks y/N, moves them to holding.
+
+Usage: busboy quick [flags]
+
+Only safe-to-clear items move. Review items, temp folders and app data are left alone (use bb review and bb rm).
+Undo with bb undo.
+Moving to holding frees no space yet: the space is freed when bb empty deletes the batch.
+Without a terminal and without --yes it prints the plan and refuses (exit 2). With --json it never asks, even at a terminal: it needs --yes.
+With &#34;auto_empty_expired&#34;: true it reminds you about expired batches (a reminder only; it never deletes).
+
+Flags:
+  --yes             move without asking
+  --dry-run         only show the plan
+  --json            machine-readable plan or result
+  --roots a,b       folders to search for worktrees
+  --config file     use a custom rule file
+
+Examples:
+  bb quick
+  bb quick --dry-run</code></pre></details>
+<details class="cmdref" id="cmd-undo"><summary><code>bb undo</code><span>Put back the last batch that was moved to holding</span></summary><pre><code>Put back the last batch that was moved to holding.
+
+Usage: busboy undo [batch] [flags]
+
+Same as bb restore with no argument. Never overwrites: if something is already at the old path, the item stays in holding.
+With a batch id (or --batch ID) it puts back only that batch, and fails if it is no longer in holding. Batch ids look like 20260105T100000Z; bb status lists them.
+
+Flags:
+  --batch ID        put back only this batch, and fail if it is no longer in holding
+  --json            machine-readable output
+
+Examples:
+  bb undo
+  bb undo --json</code></pre></details>
+</div>
+<div class="cmdgrp"><h3 id="g-dev-sessions">Dev sessions</h3>
+<details class="cmdref" id="cmd-start"><summary><code>bb start</code><span>Start a dev session: snapshot the disk and protect this project</span></summary><pre><code>Start a dev session: snapshot the disk and protect this project.
+
+Usage: busboy start [label] [flags]
+
+The project is the git root of the current folder, or --project. One open session per project.
+While it is open, everything under the project is protected.
+
+Flags:
+  --project path    project folder
+  --json            machine-readable output
+
+Examples:
+  bb start
+  bb start &#34;adding payments&#34;</code></pre></details>
+<details class="cmdref" id="cmd-check"><summary><code>bb check</code><span>See what the dev session added, and warn if space runs low</span></summary><pre><code>See what the dev session added, and warn if space runs low.
+
+Usage: busboy check [flags]
+
+Compares now with the snapshot from bb start. Read-only.
+
+Flags:
+  --project path    which open session (default: this project)
+  --quiet           say nothing unless free space is low (for the hourly check)
+  --json            machine-readable output
+
+Examples:
+  bb check</code></pre></details>
+<details class="cmdref" id="cmd-done"><summary><code>bb done</code><span>End the dev session: what it left behind and what&#39;s safe to clear</span></summary><pre><code>End the dev session: what it left behind and what&#39;s safe to clear.
+
+Usage: busboy done [flags]
+
+Lists new or grown items with their bb rm ids. Never moves anything, and closes the session.
+
+Flags:
+  --project path    which open session
+  --keep-open       don&#39;t close the session
+  --json            machine-readable output
+
+Examples:
+  bb done</code></pre></details>
+</div>
+<div class="cmdgrp"><h3 id="g-look-around">Look around</h3>
+<details class="cmdref" id="cmd-scan"><summary><code>bb scan</code><span>Find what&#39;s safe to clear</span></summary><pre><code>Find what&#39;s safe to clear.
+
+Usage: busboy scan [flags]
+
+Finds old agent worktrees, caches, build output and old downloads, and labels each one:
+  safe to clear     proven rebuildable, or its work is already on GitHub
+  held back         removable items protected from cleanup
+  review            probably fine; check first
+  just so you know  shown for awareness; never cleaned
+  keep              holds work that exists nowhere else
+
+Flags:
+  --all             also list empty (0 B) items
+  --json            machine-readable output
+  --fetch           run git fetch first; this writes git remote-tracking refs in each repo
+  --roots a,b       folders to search for worktrees
+  --config file     your own rules (see examples/default.yaml)
+  --budget duration time limit for the scan (default 90s; 0 for no limit)
+  --lang en|es      language for scan labels and messages
+
+Examples:
+  busboy scan
+  busboy scan --json | jq .</code></pre></details>
+<details class="cmdref" id="cmd-review"><summary><code>bb review</code><span>List items with numbers and ids, to pick what to remove</span></summary><pre><code>List items with numbers and ids, to pick what to remove.
+
+Usage: busboy review [flags]
+
+Each line has a number, a stable id, the size, the path and the category or reason.
+It prints a review id with the list: numbers go to bb rm with it (bb rm 3 7 --review ID), and only the numbers shown are saved.
+Ids work with bb rm while the item is unchanged. A partial scan keeps the last saved list and exits 1.
+It also lists old entries in /private/tmp (also /tmp) and your user temp folder, and large app caches, as review items.
+Worktrees, project folders and AI-tool work (sessions, transcripts, checkpoints, agent worktrees) are listed first in each section, one per line. A big cache, temp, log or download category (AI-tool caches and logs too) shows its 5 largest items in that section and one &#34;+ N more&#34; line with the count and size of the rest and the command that lists them (with the same --config, --roots and --budget).
+Items in a &#34;+ N more&#34; line get no number and are not saved with the review id; list them with --all, or --category X for one category, to pick them. --all lists every item that passes the other filters: with --tier T, every item in that section only. --json always lists every item.
+
+Flags:
+  --all             list every item, one per line (no &#34;+ N more&#34; lines); with --tier, every item in that section
+  --category X      only this category, listed in full (e.g. logs.old)
+  --tier T          only removable, review, protected, reinstall, report or keep
+  --json            machine-readable output
+  --budget duration time limit for the scan (default 90s; 0 for no limit)
+  --config file     use a custom rule file
+  --roots a,b       folders to search for worktrees
+
+Examples:
+  bb review
+  bb review --all
+  bb review --tier review --category temp.old
+  bb review --json</code></pre></details>
+<details class="cmdref" id="cmd-map"><summary><code>bb map</code><span>Explore the treemap, open it in the browser or share it</span></summary><pre><code>Explore the treemap, open it in the browser or share it.
+
+Usage: busboy map [folder] [flags]
+
+In a terminal: the treemap (arrows move, Enter or click opens, Esc back) with o open in browser,
+s share (PNG, HTML for a friend, copy for an agent), r reveal in Finder, d move to holding, q quit. Shares go to ~/.busboy/share.
+o and --open serve a live page on 127.0.0.1 while busboy runs: tick green or amber blocks and Move to holding
+(you type remove N items; same rules and undo as busboy rm). Saved pages and shares are read-only.
+Piped: prints the text treemap and the page path, opens nothing.
+
+Flags:
+  --open            open the live page in the browser now; Enter or Ctrl+C stops it
+  --png file        save a PNG of the treemap, no UI
+  --html file       save an offline page to share, no UI (home shown as ~)
+  --no-redact       keep full paths and usernames in shares
+  --out file        write the page here and print its path
+  --no-scan         faster, without safe-to-clear labels
+  --depth N         folder levels to keep (default 6)
+  --no-open         write the local HTML page without opening the interactive screen
+  --json            print the map as JSON
+  --budget duration time limit for the folder walk and scan (default 90s; 0 for no limit)
+  --lang en|es      language for scan labels and messages
+  --config file     use a custom rule file
+  --roots a,b       folders to search for worktrees
+  --frame WxH       print one terminal frame and exit
+  --keys keys       with --frame, apply keys first (\r for Enter, \e for Esc)
+
+Examples:
+  busboy map
+  busboy map ~/code --open
+  busboy map --png ~/Desktop/disk.png</code></pre></details>
+<details class="cmdref" id="cmd-tree"><summary><code>bb tree</code><span>Map where your space went, in the terminal</span></summary><pre><code>Map where your space went, in the terminal.
+
+Usage: busboy tree [folder] [flags]
+
+Keys: arrows/hjkl move, Enter opens, Esc goes back, Tab or 1 2 3 switch views, q quits.
+Prints a ranked list instead when the output isn&#39;t a terminal. No --json: busboy map --json prints the same tree as JSON.
+tree uses the built-in rules; map --json loads your config (~/.busboy/config.yaml or --config).
+
+Flags:
+  --budget duration time limit for the folder walk and scan (default 90s; 0 for no limit)
+  --rows N          treemap height in lines, in the interactive view and with --frame
+  --frame WxH       print one terminal frame and exit
+  --keys keys       with --frame, apply keys first (\r for Enter, \e for Esc)
+
+Examples:
+  busboy tree
+  busboy tree ~/code</code></pre></details>
+<details class="cmdref" id="cmd-storage"><summary><code>bb storage</code><span>Show used and free space on every disk</span></summary><pre><code>Show used and free space on every disk.
+
+Usage: busboy storage [flags]
+
+Other disks only get their size read. ≈ marks busboy&#39;s own count of the files.
+
+Flags:
+  --quick           skip the safety scan and the home treemap (faster); category folders may still be measured. Works with --by-type
+  --by-type         chart caches, dependencies, Docker… with the biggest items
+  --json            machine-readable output
+  --lang en|es      language for scan labels and messages
+  --config file     use a custom rule file
+
+Examples:
+  busboy storage
+  busboy storage --by-type</code></pre></details>
+<details class="cmdref" id="cmd-volumes"><summary><code>bb volumes</code><span>Other volumes: capacity only unless you allow them (report only)</span></summary><pre><code>Other volumes: capacity only unless you allow them (report only).
+
+Usage: busboy volumes [--json] | volumes (allow|deny) &lt;path&gt;
+
+Lists every mounted volume with its capacity and whether busboy may walk it. Allowed volumes (settings key volumes)
+are walked by map, scan and storage as report only. Cleaning other volumes is coming later; busboy refuses it.
+The list covers the mounts macOS reports under /Volumes, excluding hidden helper mounts.
+
+Flags:
+  --json            machine-readable output
+
+Examples:
+  bb volumes
+  bb volumes allow &#39;/Volumes/External&#39;
+  bb volumes deny &#39;/Volumes/External&#39;</code></pre></details>
+<details class="cmdref" id="cmd-stats"><summary><code>bb stats</code><span>Lifetime savings: space freed, in holding, time and cost estimates</span></summary><pre><code>Lifetime savings: space freed, in holding, time and cost estimates.
+
+Usage: busboy stats [flags]
+
+Built from holding manifests and the append-only event log in ~/.busboy/clean.log. Read-only.
+Freed for good (emptied) and in holding are kept separate. Time saved and storage cost are estimates.
+Storage cost stays unset until you set a price: bb stats --price-per-gb 0.02, or stats_price_per_gb in ~/.busboy/settings.json.
+Time per item defaults to 2 minutes; change stats_minutes_per_item in settings.json.
+Temp items are listed apart as &#34;may be cleared by macOS&#34;. Sizes are what busboy removed; df can differ because of
+snapshots, clones, purgeable space and other activity. --png and --html never replace a file without --force, and never write through a symlink.
+
+Flags:
+  --json            machine-readable output
+  --open            open the HTML Stats view in the browser
+  --html file       save the HTML Stats view
+  --png file        save a PNG of the stats
+  --force           replace an existing --png or --html file (never a symlink)
+  --price-per-gb X  set your storage price per GB
+
+Examples:
+  bb stats
+  bb stats --json
+  bb stats --open</code></pre></details>
+<details class="cmdref" id="cmd-docker"><summary><code>bb docker</code><span>What Docker uses and could reclaim (read-only)</span></summary><pre><code>What Docker uses and could reclaim (read-only).
+
+Usage: busboy docker [flags]
+
+Asks the docker CLI (docker info, docker system df, compose labels). Never prunes.
+Shows the status (not installed, daemon not running, not responding, running), the disk image size vs limit,
+and usage by compose project. Every docker call has a hard timeout that kills its process group.
+Reclaimable uses Docker&#39;s own prune estimates. Compose Unused sums full object sizes, including shared image layers.
+Exit 0 for a complete report, also when Docker is not installed or not running (the state says which).
+Exit 1 when talking to Docker failed or timed out, docker system df failed, or Compose details are missing:
+the report is still printed, marked incomplete.
+
+Flags:
+  --all             list every image, container and volume
+  --timeout 15s     how long to wait for each Docker call (per call, not in total)
+  --json            machine-readable output
+
+Examples:
+  bb docker
+  bb docker --json</code></pre></details>
+</div>
+<div class="cmdgrp"><h3 id="g-clean-up">Clean up</h3>
+<details class="cmdref" id="cmd-rm"><summary><code>bb rm</code><span>Move specific items to holding (never deletes)</span></summary><pre><code>Move specific items to holding (never deletes).
+
+Usage: busboy rm &lt;number|id|path&gt;... [flags]
+
+Takes numbers or ids from bb review, or paths. Shows the plan and asks first.
+Numbers need the review id printed with the list: bb rm 3 7 --review ID. A stale or unknown review id is refused.
+A path (absolute, ~, ./ or ../) is scanned on the spot with the same rules.
+Any path: a file or folder inside your home folder that no rule flags can still be moved when you name it.
+The plan says &#34;PATH (SIZE): busboy didn&#39;t flag this; you are choosing it.&#34; and asks first; it goes to holding, so undo and restore bring it back.
+A git repo with uncommitted or unpushed work gets a rescue bundle or patch in ~/.busboy/rescue first. A symlink moves as the link itself;
+LINK/. or LINK/ names the folder it points to, as the system reads it.
+Always refused, with the reason: anything outside your home folder (unless a rule flags it), the home folder itself and every folder directly in it
+(~/node_modules too, even with --reinstall-ok),
+~/.busboy, ~/.ssh, ~/.gnupg, ~/.aws, system data under ~/Library (Keychains, Preferences, Mail, Messages, Photos, Mobile Documents and the like,
+and each app&#39;s own folder in Containers and Group Containers), other volumes, pinned or protected items, open sessions, and items in use.
+A folder that holds any of these is refused too (for example ~/Library/Application Support, which holds the privacy database),
+as is another spelling of them on a volume that ignores case (~/.SSH is ~/.ssh) and wherever one that is a symlink points. A ~ path names what the same full path names,
+with ., .. and a trailing slash followed like the system follows them; a path that can&#39;t be followed is refused. A path ending in / or /.
+must reach a real folder: on a file, a dangling symlink or nothing it is refused, in rm, clean, protect, unprotect and restore alike. Plans show every path in full.
+A bare name that is both a file or folder here and a review item id is refused as ambiguous: write ./NAME for the path or --id NAME for the item.
+--remember saves a chosen path in ~/.busboy/remembered.yaml after it moved; later scans list it as a review item that only bb rm moves.
+Names are matched literally: report[1].txt never matches report1.txt.
+At a terminal it asks: the exact path, or everything with that name next to it. Delete its line in the file to forget it.
+Refuses keep and report items, anything on another volume, and items that changed since bb review.
+Without --yes it refuses when there is no terminal or with --json (even at a terminal), so scripts and agents must pass --yes on purpose.
+Dependency folders (node_modules, .venv, venv, vendor, Pods, .gradle, Rust target) need a reinstall to come back.
+They are removed only on purpose, by naming them here. The plan shows the reinstall command.
+Without a terminal or with --json, --yes also needs --reinstall-ok for them; otherwise rm refuses with exit code 2.
+Protection still applies on top.
+Nothing is deleted: items go to ~/.busboy/holding. Only bb empty deletes, and only from holding.
+
+Flags:
+  --review ID       the review id the numbers come from (printed by bb review)
+  --yes             move without asking
+  --dry-run         only show what would move
+  --reinstall-ok    state that you mean to remove a dependency folder (needed with --yes outside a terminal or with --json)
+  --json            machine-readable output
+  --budget duration time limit for the scan (default 90s; 0 for no limit)
+  --config file     use a custom rule file
+  --roots a,b       folders to search for worktrees
+  --override-protection allow explicitly named protected items after typing each path at a terminal
+  --remember        after moving a path busboy didn&#39;t flag, list it in later scans (saved in ~/.busboy/remembered.yaml); paths only
+  --id ID           a review item id, never read as a path (repeatable); use it when a file here has the same name
+
+Examples:
+  bb rm 3 7 --review 7f3a2c
+  bb rm 3a9f01c2 --dry-run --json
+  bb rm ~/code/app/.next --yes
+  bb rm ~/notes/old-export --dry-run
+  bb rm ~/notes/old-export --yes --remember</code></pre></details>
+<details class="cmdref" id="cmd-clean"><summary><code>bb clean</code><span>Move safe-to-clear items to holding (plan first)</span></summary><pre><code>Move safe-to-clear items to holding (plan first).
+
+Usage: busboy clean [path...] [flags]
+
+Prints the plan by default; in a terminal it then asks you to type &#34;remove N items&#34; before moving anything.
+Without a terminal, or with --json (even at a terminal), it never asks: without --yes it prints the plan and refuses (exit 2).
+A worktree or repo with unpushed commits or uncommitted changes gets a rescue bundle or patch in ~/.busboy/rescue first.
+Each item is re-checked right before it moves; anything that changed is skipped.
+Items go to ~/.busboy/holding on the same disk: instant, undoable, and no space freed until empty.
+
+Flags:
+  --yes             move without asking
+  --dry-run         only print the plan, never ask
+  --include-review  also move review items
+  --json            machine-readable plan or result
+  --budget duration time limit for the scan (default 90s; 0 for no limit)
+  --config file     use a custom rule file
+  --roots a,b       folders to search for worktrees
+  --override-protection allow explicitly named protected items after typing each path at a terminal
+  --lang en|es      language for scan labels and messages
+
+Examples:
+  busboy clean
+  busboy clean --yes</code></pre></details>
+<details class="cmdref" id="cmd-protect"><summary><code>bb protect</code><span>Protect paths so nothing removes them by accident</span></summary><pre><code>Protect paths so nothing removes them by accident.
+
+Usage: busboy protect [path...] [--list]
+
+Protected items stay out of cleanup plans. See bb help rm or bb help clean for the interactive override.
+Projects with an open session, or with commits or file changes in the last 14 days, are protected automatically.
+Change the window with &#34;protect_days&#34; in ~/.busboy/settings.json (-1 turns it off).
+Separately, a worktree created or changed in the last 7 days is always Keep. Change that with &#34;worktree_recent_days&#34;
+(1 or more; only the string &#34;off&#34; turns it off; 0, negative or unreadable values fall back to 1 day or the default).
+bb unprotect &lt;path&gt; removes a manual protection.
+A path is followed like the system follows it (.. after symlinks); one that can&#39;t be followed is refused and nothing changes.
+Automatic cleanup never moves a pinned path; an explicit bb rm may, only with --override-protection at a terminal.
+protect --list --json prints its own shape: schema busboy.protect.v1, ok, pinned (path, added), open_sessions,
+protect_days and worktree_recent_days; empty lists are [] and an unreadable pin or session file is an error (exit 1).
+
+Flags:
+  --list            show pinned paths and open sessions
+  --json            machine-readable output
+
+Examples:
+  bb protect ~/code/app
+  bb protect --list</code></pre></details>
+<details class="cmdref" id="cmd-unprotect"><summary><code>bb unprotect</code><span>Remove manual protection from paths</span></summary><pre><code>Remove manual protection from paths.
+
+Usage: busboy unprotect &lt;path&gt;... [flags]
+
+Removes pins set with bb protect. Automatic project protections still apply.
+Every path is checked first: if any of them is not pinned, or can&#39;t be followed (a missing folder before ..), nothing changes and it exits 1.
+
+Flags:
+  --json            machine-readable output
+
+Examples:
+  bb unprotect ~/code/app
+  bb unprotect ~/code/app --json</code></pre></details>
+<details class="cmdref" id="cmd-status"><summary><code>bb status</code><span>List what&#39;s in holding, and what has expired</span></summary><pre><code>List what&#39;s in holding, and what has expired.
+
+Usage: busboy status [flags]
+
+Batches expire after holding_days (default 14) in ~/.busboy/settings.json. Expired batches stay until you run bb empty --expired.
+Nothing is ever deleted automatically: only bb empty deletes. With &#34;auto_empty_expired&#34;: true, bb quick and bb done remind you about expired batches (a reminder only).
+A batch whose manifest can&#39;t be read is listed as unreadable, and status exits 1.
+
+Flags:
+  --json            machine-readable output
+
+Examples:
+  bb status
+  bb status --json</code></pre></details>
+<details class="cmdref" id="cmd-history"><summary><code>bb history</code><span>What busboy moved, restored and deleted, newest first</span></summary><pre><code>What busboy moved, restored and deleted, newest first.
+
+Usage: busboy history [flags]
+
+Read from the append-only log ~/.busboy/clean.log. Read-only.
+
+Flags:
+  --limit N         how many events (default 30, 0 = all)
+  --all             also show skips, warnings and crash-recovery notes
+  --json            machine-readable output
+
+Examples:
+  bb history
+  bb history --all --limit 0 --json</code></pre></details>
+<details class="cmdref" id="cmd-restore"><summary><code>bb restore</code><span>Put cleaned items back</span></summary><pre><code>Put cleaned items back.
+
+Usage: busboy restore [batch|path]
+
+With no argument it restores the newest batch. It never overwrites anything.
+It takes one batch id or one path. Quote a path with spaces: busboy restore &#34;~/code/my app/node_modules&#34;.
+It never asks: an item whose old path is taken stays in holding and is reported (exit 1).
+A path is followed like the system follows it; one that can&#39;t be followed, or that matches more than one held item, restores nothing (exit 1).
+
+Flags:
+  --json            machine-readable output
+
+Examples:
+  busboy restore
+  busboy restore ~/code/app-worktrees/feat-x
+  busboy restore &#34;~/code/my app/node_modules&#34;</code></pre></details>
+<details class="cmdref" id="cmd-empty"><summary><code>bb empty</code><span>Permanently delete holding to free the space</span></summary><pre><code>Permanently delete holding to free the space.
+
+Usage: busboy empty [batch...] [flags]
+
+The only command that deletes, and only inside ~/.busboy/holding. Asks first.
+Batches named must all be in holding (see bb status); otherwise nothing is deleted. Naming a batch an interrupted empty left half deleted finishes it.
+--expired deletes only batches past holding_days; a held worktree that changed while held is kept.
+It lists every batch and held item it will delete, including interrupted deletes, then asks y/N.
+Without a terminal and without --yes it prints the list and refuses (exit 2). With --json it never asks, even at a terminal: it needs --yes.
+Sizes are what busboy deleted for good, as disk space used. df can differ because of snapshots, clones, purgeable space and other activity.
+
+Flags:
+  --expired         only expired batches (holding_days, default 14)
+  --older 7d        only batches older than this (7d, 12h, 2w)
+  --yes             don&#39;t ask
+  --dry-run         only print the list; never ask or delete
+  --json            machine-readable output
+
+Examples:
+  busboy empty --expired
+  busboy empty --older 7d</code></pre></details>
+</div>
+<div class="cmdgrp"><h3 id="g-setup">Setup</h3>
+<details class="cmdref" id="cmd-auto"><summary><code>bb auto</code><span>Opt-in daily check: notify when there&#39;s a lot to clear (off by default)</span></summary><pre><code>Opt-in daily check: notify when there&#39;s a lot to clear (off by default).
+
+Usage: busboy auto [status|on|off|run] [flags]
+
+on writes ~/Library/LaunchAgents/sh.busboy.auto.plist and loads it: a check every day at auto_time (default 10:00).
+A run notifies when safe to clear is over auto_notify_safe_gb (1 GB) or free space is under auto_low_free_pct (10%) or
+auto_low_free_gb (20 GB), and writes ~/.busboy/auto/last.json. With auto_quick: true in ~/.busboy/settings.json it also
+moves safe-to-clear items to holding (undo with bb undo); never review items, dependency folders, or emptying holding.
+
+Flags:
+  --time HH:MM      with on: the daily time (saved as auto_time)
+  --dry-run         with on/off: print the plist and launchctl step, change nothing; with run: check only
+  --json            with status/run: machine-readable output
+
+Examples:
+  bb auto on --time 09:30
+  bb auto on --dry-run
+  bb auto status
+  bb auto run
+  bb auto off</code></pre></details>
+<details class="cmdref" id="cmd-hooks"><summary><code>bb hooks</code><span>Track Claude Code sessions: start on SessionStart, done on SessionEnd</span></summary><pre><code>Track Claude Code sessions: start on SessionStart, done on SessionEnd.
+
+Usage: busboy hooks install [--apply]
+
+Prints the Claude Code hooks for ~/.claude/settings.json; --apply merges them into that file.
+SessionStart runs bb start --json and SessionEnd runs bb done --json for that session. Nothing runs on Stop (after each reply).
+Overlapping Claude sessions in one project are tracked separately; the project stays protected until every one is closed.
+--apply keeps your other settings, writes a backup first, and refuses a settings file that is not a JSON object.
+The hook runs this busboy by its absolute path. No --json.
+
+Flags:
+  --apply           write the hooks into ~/.claude/settings.json instead of printing them
+
+Examples:
+  bb hooks install
+  bb hooks install --apply</code></pre></details>
+<details class="cmdref" id="cmd-standby"><summary><code>bb standby</code><span>Hourly low-space warning (never scans, moves or deletes)</span></summary><pre><code>Hourly low-space warning (never scans, moves or deletes).
+
+Usage: busboy standby install [--apply]
+
+Prints a launchd job that runs bb check --quiet every hour and warns when free space is low, whatever the cause;
+--apply writes it to ~/Library/LaunchAgents/com.busboy.check.plist and never replaces an existing file.
+How it differs from bb auto on: standby only warns about low space; it never scans for leftovers, never moves and never deletes.
+auto on is a daily scan for agent leftovers that notifies about them, and moves safe items only with auto_quick on.
+Both can be installed together. No --json.
+
+Flags:
+  --apply           write the plist instead of printing it
+
+Examples:
+  bb standby install
+  bb standby install --apply</code></pre></details>
+<details class="cmdref" id="cmd-access"><summary><code>bb access</code><span>Let busboy read Mail and Messages: Full Disk Access for your terminal</span></summary><pre><code>Let busboy read Mail and Messages: Full Disk Access for your terminal.
+
+Usage: busboy access [--check] [--json]
+
+macOS hides Mail, Messages, Safari and a few other folders unless the terminal app running busboy has Full Disk Access.
+bb access explains this and opens System Settings &gt; Privacy &amp; Security &gt; Full Disk Access.
+Full Disk Access applies to everything run in that terminal app, not just busboy.
+bb access --check reports granted or not by trying to read those folders. It opens nothing and never reads the TCC database.
+
+Flags:
+  --check           report granted or not, without opening anything
+  --json            machine-readable output
+
+Examples:
+  bb access
+  bb access --check --json</code></pre></details>
+<details class="cmdref" id="cmd-paths"><summary><code>bb paths</code><span>Every path busboy checks, with tier and on/off state</span></summary><pre><code>Every path busboy checks, with tier and on/off state.
+
+Usage: busboy paths [flags]
+
+Lists the rules busboy uses, each with its paths, tier and on/off state: ~/.busboy/config.yaml if you have one, otherwise the built-in rules.
+--default lists the built-in rules even when you have a config file. Rules that ship off can be turned on in ~/.busboy/config.yaml.
+
+Flags:
+  --json            machine-readable output
+  --markdown        print the list as a Markdown table
+  --default         list the built-in rules, not your config file
+  --config file     list the rules in this file
+
+Examples:
+  bb paths
+  bb paths --default
+  bb paths --json</code></pre></details>
+<details class="cmdref" id="cmd-mcp"><summary><code>bb mcp</code><span>Run the MCP server for AI agents (read-only)</span></summary><pre><code>Run the MCP server for AI agents (read-only).
+
+Usage: busboy mcp
+
+Gives Claude Code, Codex, Cursor and Claude Desktop the scan, storage, map and
+clean_plan tools, with text and image charts. It never moves or deletes anything.
+
+Setup:
+  Claude Code     claude mcp add --scope user busboy -- busboy mcp
+  Codex           ~/.codex/config.toml:  [mcp_servers.busboy]  command = &#34;busboy&#34;  args = [&#34;mcp&#34;]
+  Cursor          ~/.cursor/mcp.json:  {&#34;mcpServers&#34;: {&#34;busboy&#34;: {&#34;command&#34;: &#34;busboy&#34;, &#34;args&#34;: [&#34;mcp&#34;]}}}
+  Claude Desktop  same block in ~/Library/Application Support/Claude/claude_desktop_config.json,
+                  with the full path, e.g. &#34;/Users/you/go/bin/busboy&#34;</code></pre></details>
+<details class="cmdref" id="cmd-report"><summary><code>bb report</code><span>Draft a redacted problem report and, if you say so, a prefilled GitHub issue</span></summary><pre><code>Draft a redacted problem report and, if you say so, a prefilled GitHub issue.
+
+Usage: busboy report [flags]
+
+Shows busboy&#39;s version, OS, chip, Go version, settings and the last error busboy recorded (~/.busboy/last-error.json):
+the command and busboy&#39;s own flag names, an error kind, the exit code, and for a crash its function names.
+Only fields busboy defines: never paths, URLs, folder, repo or branch names, argument values or error text.
+--scan adds the items bb scan would list, with reason codes, sizes and counts, items and repos as salted hashes.
+Stale registration IDs are salted hashes of the owner repository path plus the registered worktree path.
+It runs offline from the filesystem alone (no git, no GitHub), so every verdict in it is &#34;unknown&#34;:
+Run bb scan for real verdicts.
+Categories that require gitignored paths omit candidates whose ignore status is unknown offline.
+The warning code report_scan_gitignore_unknown indicates that candidates were omitted.
+--include-names adds each item&#39;s path, branch, repo and label, and never error text or evidence.
+Prints the whole report, then asks before opening a prefilled issue in the browser. Nothing is sent by busboy;
+you read it and submit it. A report too long for a link is cut, and the full one is saved in ~/.busboy/reports to attach.
+Without a terminal it prints the report and the link and opens nothing.
+
+Flags:
+  --print           just print the report: no question, no browser
+  --yes             open the prefilled issue without asking (terminal only)
+  --scan            include a scan summary (codes, sizes, counts, hashes; verdicts are always &#34;unknown&#34;)
+  --include-names   add each scan item&#39;s path, branch, repo and label
+  --json            machine-readable output; opens nothing
+
+Examples:
+  bb report
+  bb report --print
+  bb report --scan --json</code></pre></details>
+<details class="cmdref" id="cmd-telemetry"><summary><code>bb telemetry</code><span>Anonymous error reports: off unless you turn them on</span></summary><pre><code>Anonymous error reports: off unless you turn them on.
+
+Usage: busboy telemetry [on|off|status] [--json]
+
+On an error, a report holds only the busboy version, OS and chip, the command name (no arguments),
+an error kind, the exit code and a random install id. Never paths, names, flags, sizes, stack frames or error text.
+Off by default, and busboy never asks on its own: only bb telemetry on turns them on. Stored as error_reports in ~/.busboy/settings.json.
+DO_NOT_TRACK=1, BUSBOY_NO_TELEMETRY=1 or CI turns reports off whatever the setting. Builds without a report endpoint never send.
+The last error is always kept on this computer only (~/.busboy/last-error.json) for bb report.
+
+Flags:
+  --json            machine-readable status
+
+Examples:
+  bb telemetry
+  bb telemetry off
+  bb telemetry on</code></pre></details>
+<details class="cmdref" id="cmd-help"><summary><code>bb help</code><span>Show help for a command, or &#39;busboy help tips&#39;</span></summary><pre><code>Show help for a command, or &#39;busboy help tips&#39;.
+
+Usage: busboy help [command|tips]
+
+Examples:
+  busboy help clean
+  busboy help tips</code></pre></details>
+</div>
+<h3>Global flags</h3>
+<pre><code>  --json      Machine-readable output (now, quick, undo, start, check, done, scan, review, map, storage, stats, rm, clean, protect, unprotect, status, restore, empty, access, docker, history, paths, auto, volumes, report, telemetry)
+  --no-ui     Bare busboy prints this help instead of opening the app (or set BUSBOY_NO_UI=1)
+  --version   Print the version
+  -h, --help  Show help
+Tip: run busboy with no arguments in a terminal to open the full-screen app (/ lists commands).
+Run &#39;busboy help &lt;command&gt;&#39; for details.</code></pre>
+
+<!-- commands:end -->
+
+<h2 id="sessions">Sessions and protection</h2>
+<p>A dev session tells busboy that a project is busy, so nothing in it is offered while you or an agent work.</p>
+<pre><code>bb start        # snapshot the disk and protect this project (the git root)
+bb check        # what the session added so far, and a warning when space runs low
+bb done         # what it left behind, what's safe to clear, and the bb rm ids</code></pre>
+<p>An item is protected (in use) when it's under a project with an open session, under a project with commits or file changes in the last 14 days (<code>protect_days</code>), or pinned with <code>bb protect &lt;path&gt;</code>. <code>bb protect --list</code> shows pins and open sessions. <code>rm</code>, <code>clean</code> and <code>quick</code> refuse protected items even with <code>--yes</code>; only a person at a real terminal can pass <code>--override-protection</code>, and must type each path.</p>
+<p><code>bb check</code> warns when free space is under 15 GB (<code>low_space_gb</code>). <code>bb hooks install</code> prints Claude Code hooks that run <code>bb start</code> and <code>bb done</code> for you; it changes nothing unless you add <code>--apply</code>.</p>
+
+<h2 id="agents">Agents and MCP</h2>
+<p><code>bb mcp</code> is an MCP server that gives Claude Code, Codex, Cursor and Claude Desktop a read-only view of your disk. Every tool returns a text chart, a PNG chart and structured JSON, plus an interactive view in hosts that support MCP Apps.</p>
+<table>
+<tr><th>Tool</th><th>What it answers</th></tr>
+<tr><td><code>scan</code></td><td>What's safe to clear, what needs review, and why</td></tr>
+<tr><td><code>storage</code></td><td>Used and free space by category, on every disk</td></tr>
+<tr><td><code>map</code></td><td>One folder level of the treemap; call again with a child path to drill in</td></tr>
+<tr><td><code>clean_plan</code></td><td>What a clean would move (a dry run)</td></tr>
+<tr><td><code>stats</code></td><td>Lifetime savings</td></tr>
+<tr><td><code>docker_report</code></td><td>Docker disk use, read through the docker CLI</td></tr>
+<tr><td><code>session_status</code></td><td>Open dev sessions and protected projects</td></tr>
+<tr><td><code>auto_status</code></td><td>Whether bb auto is on, and the last run</td></tr>
+<tr><td><code>volumes</code></td><td>Mounted volumes and which ones are allowed</td></tr>
+<tr><td><code>report_issue</code></td><td>A redacted problem report and a prefilled GitHub issue link, for you to read before filing (text only; it files nothing)</td></tr>
+</table>
+<p>There is no MCP tool that moves, cleans, empties, turns on automations or allows a volume.</p>
+<h3>Setup</h3>
+<pre><code># Claude Code (undo with: claude mcp remove --scope user busboy)
+claude mcp add --scope user busboy -- busboy mcp
+
+# Codex: ~/.codex/config.toml
+[mcp_servers.busboy]
+command = "busboy"
+args = ["mcp"]
+
+# Cursor: ~/.cursor/mcp.json
+{ "mcpServers": { "busboy": { "command": "busboy", "args": ["mcp"] } } }
+
+# Claude Desktop: ~/Library/Application Support/Claude/claude_desktop_config.json (full path)
+{ "mcpServers": { "busboy": { "command": "/Users/you/go/bin/busboy", "args": ["mcp"] } } }</code></pre>
+<h3>When an agent cleans up</h3>
+<p>Agents use the CLI with <code>--json</code>, and only after you agree to the exact list:</p>
+<pre><code>bb review --json                        # numbered list, its review id, stable ids, tier, size, path, reason
+bb rm 3 7 --review ID --dry-run --json  # exactly what would move
+bb rm 3 7 --review ID --yes --json      # move those items, after the user says yes
+bb undo --json                # put the last batch back</code></pre>
+<p>Without a terminal, <code>rm</code> moves nothing unless <code>--yes</code> is given (exit 2), and refuses anything that changed since <code>review</code>, a stale review id, and a number the list didn't show. Agents never delete for good: only you run <code>bb empty</code>. A snippet for <code>AGENTS.md</code> or <code>CLAUDE.md</code>:</p>
+<pre><code>## Disk space (busboy)
+- Before big installs, new worktrees or builds, run `bb check` (or `bb now`).
+- Never override busboy protection (`--override-protection` is for the human only).
+- To clean up, list items with `bb review --json` and propose `bb rm &lt;id&gt;... --dry-run --json`;
+  run `bb rm &lt;id&gt;... --yes` only after the user agrees to that exact list.
+- Never remove dependency folders unless the user explicitly asks; pass --reinstall-ok only then.
+- Never run `bb empty`; only the user frees space for good.</code></pre>
+
+<h2 id="safety">Safety, holding and undo</h2>
+<ul>
+<li><b>Moves, not deletes.</b> Items are renamed into <code>~/.busboy/holding/&lt;batch&gt;/</code> on the same disk, with a manifest of the original path, size and fingerprint. <code>bb undo</code> puts the newest batch back; <code>bb restore</code> picks a batch or path. Neither asks, and neither ever overwrites something that's back at the original path: the item stays in holding and is reported.</li>
+<li><b>Checked twice.</b> Right before each move busboy re-runs the checks for that item (git HEAD and status, stashes, locks, running processes, the same file or folder, and its contents), and re-reads pins and open sessions. Anything that changed, or was protected since the plan, is skipped with the reason, and the command exits 1.</li>
+<li><b>Worktrees keep their work.</b> A worktree or repo with unpushed commits or uncommitted changes gets a verified git bundle and patch in <code>~/.busboy/rescue</code> first; if that fails, it doesn't move. Held worktrees stay registered and locked in git.</li>
+<li><b>Dependency folders are on purpose only.</b> <code>node_modules</code>, <code>.venv</code>, <code>vendor</code>, <code>Pods</code> and Rust <code>target</code> never appear in <code>quick</code> or <code>clean</code>. Name one with <code>bb rm</code> and the plan shows the reinstall command.</li>
+<li><b>One command deletes.</b> <code>bb empty</code> deletes only inside holding. It lists every batch and item, including interrupted deletes, then asks. Batches expire after <code>holding_days</code> (14); <code>bb empty --expired</code> frees just those. Moving to holding frees no space until then; sizes are what busboy removed, and <code>df</code> can differ because of snapshots, clones, purgeable space and other activity.</li>
+<li><b>Typed confirmation.</b> In a terminal, <code>bb clean</code> asks you to type <code>remove N items</code>; a phrase that doesn't match is a no. The live map page asks the same. Without a terminal and without <code>--yes</code>, <code>clean</code>, <code>quick</code>, <code>rm</code> and <code>empty</code> print the plan and exit 2.</li>
+<li><b>One at a time.</b> A lock, taken before the plan and held while busboy asks, lets only one clean, restore or empty run at once, and a move that was interrupted is finished or rolled back on the next run.</li>
+<li><b>Temp folders and app data.</b> Old entries in <code>/private/tmp</code> and your user temp folder, and large app caches, are review items only. macOS clears unused temp files after 3 days, so busboy lists that space apart.</li>
+<li><b>Logged.</b> Every move, skip, restore and empty is in <code>~/.busboy/clean.log</code>; <code>bb history</code> reads it.</li>
+<li><b>Never read.</b> Config, auth and credential files of AI tools are never matched or listed. Docker is read through its CLI only, and busboy never prunes.</li>
+</ul>
+
+<h2 id="auto">Automations</h2>
+<p><code>bb auto</code> is a daily check, off until you turn it on.</p>
+<pre><code>bb auto status                 # off by default; thresholds and the last run
+bb auto on --time 09:30        # install and load the LaunchAgent (default 10:00)
+bb auto on --dry-run           # print the plist and the launchctl step, write nothing
+bb auto run --dry-run          # what a run would do now; no notification, nothing moved
+bb auto off                    # unload and delete the LaunchAgent</code></pre>
+<p><code>bb auto on</code> writes <code>~/Library/LaunchAgents/sh.busboy.auto.plist</code>. Each run scans, then sends one macOS notification when safe to clear is over 1 GB, or free space is under 10% or 20 GB. It writes <code>~/.busboy/auto/last.json</code> and appends to <code>runs.jsonl</code>.</p>
+<p>To also move the safe items on each run, add <code>"auto_quick": true</code> to <code>~/.busboy/settings.json</code>. That's the same move as <code>bb quick</code>, so <code>bb undo</code> brings it back. It never touches review items or dependency folders, never empties holding, and respects sessions, protected paths and the lock.</p>
+
+<h2 id="volumes">Other volumes</h2>
+<p>Other volumes stay capacity only until you allow them, and then busboy only reports on them.</p>
+<pre><code>bb volumes                                # every mounted volume and its state
+bb volumes allow "/Volumes/External"      # map, scan and storage show what's there
+bb volumes deny "/Volumes/External"       # back to capacity only</code></pre>
+<p>On an allowed volume, <code>bb map</code> draws the treemap without verdicts, and <code>bb scan</code> and <code>bb storage</code> list its top folders. <code>rm</code>, <code>quick</code> and <code>clean</code> refuse anything there: cleaning other volumes is coming later.</p>
+
+<h2 id="config">Config</h2>
+<p>Settings live in <code>~/.busboy/settings.json</code>. Every key is optional.</p>
+<table>
+<tr><th>Key</th><th>Default</th><th>What it does</th></tr>
+<tr><td><code>holding_days</code></td><td>14</td><td>Days before a holding batch expires; -1 means never</td></tr>
+<tr><td><code>auto_empty_expired</code></td><td>false</td><td>Let <code>bb quick</code> and <code>bb done</code> remind you about expired batches (a reminder only; it never deletes)</td></tr>
+<tr><td><code>protect_days</code></td><td>14</td><td>Protect projects with changes in this many days; -1 turns it off</td></tr>
+<tr><td><code>low_space_gb</code></td><td>15</td><td>When <code>bb check</code> warns about free space</td></tr>
+<tr><td><code>auto_time</code></td><td>"10:00"</td><td>When the daily <code>bb auto</code> check runs</td></tr>
+<tr><td><code>auto_notify_safe_gb</code></td><td>1</td><td>Notify when safe to clear is over this</td></tr>
+<tr><td><code>auto_low_free_pct</code>, <code>auto_low_free_gb</code></td><td>10, 20</td><td>Notify when free space is under either</td></tr>
+<tr><td><code>auto_quick</code></td><td>false</td><td>Also move safe items on each auto run</td></tr>
+<tr><td><code>volumes</code></td><td>[]</td><td>Volumes allowed for report-only exploring (<code>bb volumes allow</code> edits it)</td></tr>
+<tr><td><code>stats_price_per_gb</code></td><td>unset</td><td>Price for the storage-cost estimate in <code>bb stats</code></td></tr>
+</table>
+<p>What busboy looks for is data, not code: categories load from <code>--config</code>, then <code>~/.busboy/config.yaml</code>, then the built-in defaults. A category can only make results more conservative; engine proofs (unpushed commits, dirty files, locks, live processes) always win. <code>bb paths</code> lists every rule with its tier and on/off state. <code>--lang es</code> switches to Spanish where translated.</p>
+</article>
+</main>
+<!-- footer:start -->
+<footer class="bot"><div class="wrap">
+<div><a class="brand" href="/"><img class="mark-l" src="/assets/mark.svg" alt="" width="22" height="22"><img class="mark-d" src="/assets/mark-dark.svg" alt="" width="22" height="22">busboy</a>
+<p>A command-line tool for macOS that cleans up after AI coding agents.</p></div>
+<div><h4>Product</h4><ul><li><a href="/docs/">Docs</a></li><li><a href="/changelog/">Changelog</a></li><li><a href="https://github.com/burgoa-labs/busboy">GitHub</a></li></ul></div>
+<div><h4>Docs</h4><ul><li><a href="/docs/#quickstart">Quickstart</a></li><li><a href="/docs/#commands">Commands</a></li><li><a href="/docs/#agents">Using with agents</a></li><li><a href="/docs/#safety">Safety and undo</a></li></ul></div>
+</div></footer>
+<script src="/assets/site.js" defer></script>
+<!-- footer:end -->
+</body>
+</html>

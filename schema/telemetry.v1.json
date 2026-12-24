@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "busboy.telemetry.v1",
+  "title": "busboy telemetry status --json",
+  "type": "object",
+  "required": ["schema", "choice", "sending", "endpoint_configured", "sends", "last_error_file"],
+  "properties": {
+    "schema": { "const": "busboy.telemetry.v1" },
+    "choice": { "enum": ["on", "off", "not_asked"] },
+    "sending": { "type": "boolean", "description": "a report would be sent on the next error" },
+    "endpoint_configured": { "type": "boolean", "description": "this build has a report endpoint" },
+    "blocked_by": { "enum": ["DO_NOT_TRACK", "BUSBOY_NO_TELEMETRY", "CI"] },
+    "install_id": { "type": "string" },
+    "sends": {
+      "type": "array",
+      "items": { "enum": ["version", "os", "arch", "command", "kind", "exit_code", "install_id"] },
+      "description": "exactly the fields an error report holds besides its schema id (schema/error-report.v1.json)"
+    },
+    "last_error_file": { "type": "string" }
+  }
+}

@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:site_name" content="busboy">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://busboy.sh/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>busboy · clean your disk after every agent session</title>
+<meta name="description" content="busboy finds the disk space AI coding agents leave behind on your Mac, explains every item, and clears it with undo.">
+<meta property="og:title" content="busboy · clean your disk after every agent session">
+<meta property="og:description" content="A command-line tool for macOS that cleans up after AI coding agents. Every item explained, everything undoable.">
+<meta property="og:url" content="https://busboy.sh/">
+<link rel="canonical" href="https://busboy.sh/">
+<style>
+@font-face{font-family:'Geist';font-style:normal;font-weight:400;font-display:swap;src:url(assets/fonts/geist-400.woff2) format('woff2')}
+@font-face{font-family:'Geist';font-style:normal;font-weight:500;font-display:swap;src:url(assets/fonts/geist-500.woff2) format('woff2')}
+@font-face{font-family:'Geist';font-style:normal;font-weight:600;font-display:swap;src:url(assets/fonts/geist-600.woff2) format('woff2')}
+@font-face{font-family:"Commit Mono";src:url(assets/fonts/commit-mono-400.woff2) format("woff2");font-weight:400;font-display:swap}
+body{margin:0}
+a{color:inherit}
+button{font:inherit;cursor:pointer;color:inherit}
+code,pre{font-family:"Commit Mono",ui-monospace,Menlo,monospace}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.bb-win :focus-visible{outline-color:#FFFFFF}
+.bb-grain::after{content:"";position:absolute;inset:0;background:url(assets/img/grain.png);opacity:.55;mix-blend-mode:multiply;pointer-events:none;z-index:0}
+.bb-earth{background:#EADCC9 url(assets/img/earth.jpg) center/cover no-repeat}
+.bb-flowers{background:#F2E1E8 url(assets/img/flowers.jpg) center/cover no-repeat}
+.bb-sky{background:#D6E4F2 url(assets/img/sky.jpg) center/cover no-repeat}
+.bb-field{background:#E2E9F3 url(assets/img/hero-field.jpg) center/cover no-repeat}
+.bb-in:focus,.bb-in:focus-visible{outline:none}
+.bb-comp:focus-within{border-color:#8A8A8A !important}
+.bb-mi:hover,.bb-mi:focus-visible{background:#2E2E2E !important;outline:none}
+.bb-row:hover{background:#232323 !important}
+.bb-leaf:focus-visible{outline:none}
+.bb-leaf:focus-visible > span{box-shadow:inset 0 0 0 2px #1C1C1C,inset 0 0 0 4px #FFFFFF !important}
+.bb-h:hover{background:var(--wash) !important}
+.bb-p:hover{opacity:.86}
+.bb-c:hover:not(:disabled){opacity:.7}
+.bb-party-l{background:#FFFFFF url(assets/img/party-light.jpg) center/cover no-repeat}
+.bb-party-d{background:#111111 url(assets/img/party-dark.jpg) center/cover no-repeat}
+.bb-l:hover{color:var(--fg) !important}
+.bb-wb:hover{background:#2E2E2E !important}
+.bb-tl:hover span{filter:brightness(0.85)}
+
+.bb-demo{container-type:inline-size;min-width:0}
+.bb-demo-header{flex:none;display:flex;align-items:center;gap:12px;padding:14px 14px 12px;font:12px/1.5 "Commit Mono",ui-monospace,Menlo,monospace}
+.bb-demo-output{overflow-x:hidden;overflow-y:auto;background:#1E1F24}
+.bb-demo-row{min-height:1.5em;white-space:pre-wrap;overflow-wrap:break-word}
+.bb-demo-row:not(.bb-demo-hang,.bb-demo-leftover){padding-left:2ch;text-indent:-2ch}
+.bb-demo-hang{--bb-demo-indent:min(var(--bb-demo-prefix),40cqi);padding-left:var(--bb-demo-indent);text-indent:calc(-1 * var(--bb-demo-indent));text-wrap:pretty}
+.bb-demo-path{display:inline-block;white-space:nowrap;max-width:100%;text-indent:0}
+.bb-demo-hang .bb-demo-path{white-space:normal;overflow-wrap:anywhere}
+.bb-demo-label{display:inline-block;max-width:100%;text-indent:0;overflow-wrap:anywhere;vertical-align:top}
+.bb-demo-help-columns,.bb-demo-restore{display:grid;grid-template-columns:var(--bb-demo-prefix) minmax(0,1fr);padding-left:0;text-indent:0}
+.bb-demo-restore .bb-demo-path{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bb-path-short{display:none}
+.bb-emoji{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.bb-demo-leftover{display:grid;grid-template-columns:26ch minmax(0,1fr);column-gap:1ch;padding-left:8ch}
+.bb-demo-leftover-detail{text-wrap:pretty}
+.bb-demo-activity{min-height:1.5em;color:#E6E7EA;overflow-wrap:break-word}
+.bb-demo-idle{display:block;text-align:right;color:#878A94}
+.bb-demo-footer{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-top:5px;color:#878A94}
+.bb-demo-holding{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bb-demo-holding>span,.bb-demo-quit{white-space:nowrap}
+.bb-demo-keys{flex:none}
+.bb-demo-menu-toggle{padding:0;border:0;background:transparent;color:inherit}
+.bb-demo-menu-toggle:hover{text-decoration:underline}
+.bb-demo-menu{position:absolute;z-index:5;right:14px;bottom:68px;left:14px;max-height:48%;overflow:auto;padding:4px;border:1px solid #3A3B42;border-radius:6px;background:#262626}
+.bb-demo-menu>button{width:100%;display:grid;grid-template-columns:9ch minmax(0,1fr);gap:8px;padding:4px 5px;text-align:left;color:#E6E7EA;border:0;background:transparent}
+.bb-demo-menu>button[aria-current=true]{background:#3A3B42}
+.bb-demo-menu>button>span+span{color:#A3A3A3}
+.bb-card-commands:empty{display:none}
+.bb-card-commands{flex:none;max-height:5em;overflow:auto;padding:5px 14px;border-top:1px solid #2E2E2E;color:#B5B5B5;font:12px/1.5 "Commit Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+@container (max-width:620px){.bb-demo-last{display:none}}
+@container (max-width:490px){.bb-demo-expiry{display:none}}
+@container (max-width:460px){
+  .bb-demo-leftover{grid-template-columns:minmax(0,1fr)}
+  .bb-demo-help-wide{grid-template-columns:minmax(0,1fr);padding-left:4ch}
+  .bb-demo-help-wide>span:first-child{margin-left:-4ch}
+}
+@container (max-width:380px){
+  .bb-demo-quit,.bb-path-wide{display:none}
+  .bb-path-short{display:inline}
+  .bb-demo-review{padding-left:4ch;text-indent:0}
+  .bb-demo-review-meta{display:block;margin-left:-4ch}
+  .bb-demo-review .bb-demo-path{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@container (max-width:260px){
+  .bb-demo-help-columns{grid-template-columns:minmax(0,1fr);padding-left:4ch}
+  .bb-demo-help-columns>span:first-child{margin-left:-4ch}
+}
+@media (max-width:759px){
+  html.bb-pre main>section:first-child{padding:48px 20px 0 !important}
+  html.bb-pre .bb-field{height:auto !important;padding:16px !important;display:flex !important}
+  html.bb-pre .bb-field>.bb-win{position:relative !important;inset:auto !important;width:100% !important;height:440px !important}
+  html.bb-pre .bb-field>.bb-demo{height:460px !important}
+  html.bb-pre header>div{padding-inline:20px !important}
+  html.bb-pre header>div>nav>a:last-child,html.bb-pre header>div>a:last-child{display:none !important}
+}
+</style>
+<link rel="preload" href="assets/fonts/geist-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="assets/js/home-5FB96321.js">
+<style>html.bb-pre #app{visibility:hidden}html.bb-pre-dark{background:#111111}</style>
+<script>(function(){try{var d=document.documentElement,s=null;try{s=localStorage.getItem('bb-theme')}catch(e){}var dark=s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches;if(dark||innerWidth<960){d.className+=' bb-pre'+(dark?' bb-pre-dark':'');setTimeout(function(){d.classList.remove('bb-pre')},2500)}}catch(e){}})()</script>
+</head>
+<body>
+<div id="app"><div style="--bg: #FFFFFF; --fg: #111111; --muted: #5C5C5C; --line: #E8E8E8; --wash: #F2F2F2; --card: #FAFAFA; --ctl: #8A8A8A; --pill: #EDEDED; --dot: #A8A8A8; --inv: #111111; --inv-fg: #FFFFFF; color-scheme: light; background: var(--bg); color: var(--fg); font-family: Geist, 'Schibsted Grotesk', system-ui, -apple-system, sans-serif; font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; min-height: 100vh">
+
+  
+  <header style="position: sticky; top: 0; z-index: 50; background: var(--bg); border-bottom: 1px solid var(--line)">
+    <div style="max-width: 1200px; margin: 0 auto; padding: 0 40px; height: 60px; display: flex; align-items: center; gap: 8px">
+      <a href="./" aria-label="busboy home" style="display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; font-size: 19px; letter-spacing: -0.015em; margin-right: auto">
+        <svg width="26" height="26" viewBox="0 0 1024 1024" aria-hidden="true" style="flex: none"><rect width="1024" height="1024" rx="230" fill="#FFFFFF"></rect><g transform="translate(142.1 82.6) scale(0.8631)"><g fill="#111111"><g transform="rotate(24 512 600)"><rect x="462" y="170" width="100" height="400" rx="50"></rect><rect x="326" y="520" width="372" height="104" rx="52"></rect><path d="M330 648H694A64 64 0 0 1 758 712V780A64 64 0 0 1 694 844H665H665V775A23 23 0 0 0 619 775V844H536V775A23 23 0 0 0 490 775V844H407V775A23 23 0 0 0 361 775V844H330A64 64 0 0 1 266 780V712A64 64 0 0 1 330 648Z"></path></g><path d="M250 190Q276.4 273.6 360 300Q276.4 326.4 250 410Q223.6 326.4 140 300Q223.6 273.6 250 190Z"></path><path d="M400 92Q413.92 136.08 458 150Q413.92 163.92 400 208Q386.08 163.92 342 150Q386.08 136.08 400 92Z"></path></g></g></svg>
+        busboy
+      </a>
+      <nav aria-label="Main" style="display: flex; align-items: center; gap: 2px; font-size: 14px">
+        <a class="bb-l" href="docs/" style="padding: 10px 8px; color: var(--muted); text-decoration: none">Docs</a>
+        <a class="bb-l" href="changelog/" style="padding: 10px 8px; color: var(--muted); text-decoration: none">Changelog</a>
+        <a class="bb-l" href="https://github.com/burgoa-labs/busboy" style="padding: 10px 8px; color: var(--muted); text-decoration: none">GitHub</a>
+      </nav>
+      <button type="button" class="bb-h" aria-label="Switch to dark theme" title="Switch to dark theme" style="width: 38px; height: 38px; flex: none; display: grid; place-items: center; background: transparent; border: 1px solid var(--line); border-radius: 999px">
+        
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"></path></svg>
+      </button>
+      
+        <a class="bb-p" href="#install" style="display: inline-flex; align-items: center; height: 38px; padding: 0 16px; margin-left: 4px; border-radius: 999px; background: var(--inv); color: var(--inv-fg); text-decoration: none; font-size: 14px; font-weight: 500">Install</a>
+      
+    </div>
+  </header>
+
+  <main>
+    
+    <section style="max-width: 1200px; margin: 0 auto; padding: 88px 40px 0">
+      <h1 style="margin: 0 auto; max-width: 960px; text-align: center; font-size: 36px; line-height: 1.2; font-weight: 400; letter-spacing: -0.02em; text-wrap: balance">Clean your disk after every agent session.</h1>
+      <p style="margin: 16px auto 0; max-width: 680px; text-align: center; font-size: 17px; line-height: 1.45; color: var(--muted); text-wrap: pretty">busboy cleans up your disk after agentic development: open worktrees with replicated node_modules and similar artifacts take up space on macOS, and a lot of that data is stale and redundant after you've shipped.</p>
+      
+      <div style="margin: 28px auto 0; max-width: 560px">
+        <div style="display: flex; align-items: stretch; background: var(--wash); border: 1px solid var(--line); border-radius: 10px; overflow: hidden">
+          <code style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 14px 16px; overflow-x: auto; white-space: nowrap; font-size: 15px; line-height: 1.4"><span aria-hidden="true" style="color: var(--muted); user-select: none">$</span><span>brew install burgoa-labs/tap/busboy</span></code>
+          <button type="button" class="bb-h" aria-label="Copy install command" title="Copy" style="flex: none; width: 52px; display: grid; place-items: center; background: transparent; border: 0; border-left: 1px solid var(--line); color: var(--fg)">
+            
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.25" y="5.25" width="8.5" height="8.5" rx="1.5"></rect><path d="M10.75 5.25V3.75a1.5 1.5 0 0 0-1.5-1.5h-5.5a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5h1.5"></path></svg>
+          </button>
+        </div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 12px">
+          <div role="tablist" aria-label="Install method" style="display: flex; gap: 6px">
+            
+              <button type="button" role="tab" aria-selected="true" style="height: 28px; padding: 0 10px; font-size: 13px; border-radius: 6px; background: transparent; border: 1px solid var(--fg); color: var(--fg)">Homebrew</button>
+            
+              <button type="button" role="tab" aria-selected="false" style="height: 28px; padding: 0 10px; font-size: 13px; border-radius: 6px; background: transparent; border: 1px solid var(--line); color: var(--muted)">curl</button>
+            
+              <button type="button" role="tab" aria-selected="false" style="height: 28px; padding: 0 10px; font-size: 13px; border-radius: 6px; background: transparent; border: 1px solid var(--line); color: var(--muted)">Go</button>
+            
+          </div>
+          <span aria-live="polite" style="font-size: 13px; color: var(--muted)">macOS 13 and later</span>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 24px">
+        <a class="bb-p" href="docs/#quickstart" style="display: inline-flex; align-items: center; height: 44px; padding: 0 20px; font-size: 15px; border-radius: 999px; background: var(--inv); color: var(--inv-fg); text-decoration: none">Quickstart</a>
+        <a class="bb-h" href="docs/" style="display: inline-flex; align-items: center; height: 44px; padding: 0 20px; font-size: 15px; border-radius: 999px; background: var(--wash); text-decoration: none">Read the docs</a>
+      </div>
+
+      
+      <div class="bb-grain bb-field" style="position: relative; margin-top: 56px; height: 620px; padding: 0; display: block; flex-direction: column; gap: 14px; border-radius: 6px; overflow: hidden">
+
+        
+        
+        <section class="bb-win" aria-label="Claude Code window" style="position: absolute; left: 3.5%; top: 10%; width: 45%; height: 80%; transform: translate(0px, 0px); z-index: 2; display: flex; flex-direction: column; background: #1C1C1C; color: #EDEDED; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,0.4), 0 30px 70px -20px rgba(40,30,60,0.45)">
+          <div style="position: relative; flex: none; height: 34px; display: flex; align-items: center; padding: 0 12px; background: #262626; border-bottom: 1px solid #333333; cursor: grab; touch-action: none; user-select: none">
+            <div style="display: flex; gap: 2px">
+              <button type="button" class="bb-tl" aria-label="Close Claude Code window" style="width: 20px; height: 20px; padding: 0; border: 0; background: transparent; display: grid; place-items: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.25)"></span></button>
+              <button type="button" class="bb-tl" aria-label="Minimize Claude Code window" aria-pressed="false" style="width: 20px; height: 20px; padding: 0; border: 0; background: transparent; display: grid; place-items: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.25)"></span></button>
+              <button type="button" class="bb-tl" aria-label="Zoom Claude Code window" aria-pressed="false" style="width: 20px; height: 20px; padding: 0; border: 0; background: transparent; display: grid; place-items: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.25)"></span></button>
+            </div>
+            <span style="position: absolute; left: 50%; transform: translateX(-50%); font-size: 12px; color: #A3A3A3; white-space: nowrap; pointer-events: none; max-width: calc(100% - 160px); overflow: hidden; text-overflow: ellipsis">web-app — claude</span>
+          </div>
+          
+            <div role="log" aria-live="polite" aria-label="Claude Code session" style="flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 14px 14px 6px; display: flex; flex-direction: column; gap: 12px; font-family: 'Commit Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.5; color: #EDEDED">
+              <div style="display: flex; align-items: center; gap: 12px; padding-bottom: 2px">
+                <span aria-hidden="true" style="flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #3A3A3A; border-radius: 6px; font-size: 17px; color: #D7845E">✻</span>
+                <div style="display: flex; flex-direction: column; min-width: 0">
+                  <span><b style="font-weight: 600">Claude Code</b> <span style="color: #8A8A8A">v2.1.346</span></span>
+                  <span style="color: #8A8A8A">Opus 5.5 · Claude Pro</span>
+                  <span style="color: #8A8A8A">~/code/web-app</span>
+                </div>
+              </div>
+              
+              
+            </div>
+            <form style="flex: none; padding: 0 14px 10px; font-family: 'Commit Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.5">
+              <div aria-hidden="true" style="height: 18px; text-align: right; color: #8A8A8A">◐ medium · /effort</div>
+              <div style="display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid #4A4A4A; border-bottom: 1px solid #4A4A4A">
+                <span aria-hidden="true" style="flex: none; color: #EDEDED">❯</span>
+                <label for="bb-cc" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message Claude Code, then press Return</label>
+                <input id="bb-cc" class="bb-in" value placeholder="Try &quot;how much disk can I free?&quot;" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex: 1; width: 100%; min-width: 0; background: transparent; border: 0; padding: 0; color: #EDEDED; caret-color: #EDEDED; font: inherit"/>
+              </div>
+              <div style="padding-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #8A8A8A"><span style="color: #D9A55B">▸▸ auto mode on</span> (shift+tab to cycle)</div>
+            </form>
+          
+                  <div aria-hidden="true" style="position: absolute; right: 0; bottom: 0; z-index: 4; width: 18px; height: 18px; display: flex; align-items: flex-end; justify-content: flex-end; padding: 3px; box-sizing: border-box; cursor: nwse-resize; touch-action: none"><svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="#6B6B6B" stroke-width="1.2" stroke-linecap="round"><path d="M8 1 1 8M8 4.5 4.5 8"></path></svg></div>
+        </section>
+        
+
+        
+        
+        <section class="bb-win bb-demo" aria-label="busboy window" style="position: absolute; left: 51.5%; top: 10%; width: 45%; height: 80%; transform: translate(0px, 0px); z-index: 3; display: flex; flex-direction: column; background: #1E1F24; color: #E6E7EA; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,0.4), 0 30px 70px -20px rgba(40,30,60,0.45)">
+          <div style="position: relative; flex: none; height: 34px; display: flex; align-items: center; padding: 0 12px; background: #262626; border-bottom: 1px solid #333333; cursor: grab; touch-action: none; user-select: none">
+            <div style="display: flex; gap: 2px">
+              <button type="button" class="bb-tl" aria-label="Close busboy window" style="width: 20px; height: 20px; padding: 0; border: 0; background: transparent; display: grid; place-items: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.25)"></span></button>
+              <button type="button" class="bb-tl" aria-label="Minimize busboy window" aria-pressed="false" style="width: 20px; height: 20px; padding: 0; border: 0; background: transparent; display: grid; place-items: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.25)"></span></button>
+              <button type="button" class="bb-tl" aria-label="Zoom busboy window" aria-pressed="false" style="width: 20px; height: 20px; padding: 0; border: 0; background: transparent; display: grid; place-items: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.25)"></span></button>
+            </div>
+            <span style="position: absolute; left: 50%; transform: translateX(-50%); font-size: 12px; color: #A3A3A3; white-space: nowrap; pointer-events: none; max-width: calc(100% - 160px); overflow: hidden; text-overflow: ellipsis">web-app — busboy</span>
+          </div>
+          
+            <div class="bb-demo-header">
+              <span aria-hidden="true" style="flex: none; width: 34px; height: 34px; box-sizing: border-box; display: block; border: 1px solid #2E2E2E; border-radius: 8px; overflow: hidden"><svg width="32" height="32" viewBox="0 0 1024 1024" aria-hidden="true" style="display: block"><rect width="1024" height="1024" rx="230" fill="#1E1E1E"></rect><g transform="translate(142.1 82.6) scale(0.8631)"><g fill="#FFFFFF"><g transform="rotate(24 512 600)"><rect x="462" y="170" width="100" height="400" rx="50"></rect><rect x="326" y="520" width="372" height="104" rx="52"></rect><path d="M330 648H694A64 64 0 0 1 758 712V780A64 64 0 0 1 694 844H665H665V775A23 23 0 0 0 619 775V844H536V775A23 23 0 0 0 490 775V844H407V775A23 23 0 0 0 361 775V844H330A64 64 0 0 1 266 780V712A64 64 0 0 1 330 648Z"></path></g><path d="M250 190Q276.4 273.6 360 300Q276.4 326.4 250 410Q223.6 326.4 140 300Q223.6 273.6 250 190Z"></path><path d="M400 92Q413.92 136.08 458 150Q413.92 163.92 400 208Q386.08 163.92 342 150Q386.08 136.08 400 92Z"></path></g></g></svg></span>
+              <div style="display: flex; flex-direction: column; min-width: 0">
+                <b style="font-weight: 600; color: #FFFFFF">busboy v1.0.0</b>
+                <span style="color: #878A94">567.4 MB safe to clear · 500.0 MB in holding</span>
+                <span style="color: #878A94">~/code/web-app</span>
+              </div>
+            </div>
+            <div class="bb-demo-output" role="log" aria-live="polite" aria-label="busboy" style="flex: 1; min-height: 0; padding: 0 14px 6px; font-family: 'Commit Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.5">
+              
+              
+            </div>
+            <form style="flex: none; padding: 0 14px 8px; font-family: 'Commit Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.5">
+              <div class="bb-demo-activity"><span class="bb-demo-idle">◐ nothing moves until you confirm</span></div>
+              <div style="display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid #3A3B42; border-bottom: 1px solid #3A3B42">
+                <span aria-hidden="true" style="flex: none; color: #FFFFFF">❯</span>
+                <label for="bb-cmd" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Ask busboy or type a bb command, then press Return</label>
+                <input id="bb-cmd" class="bb-in" value placeholder="Try &quot;how much can I free?&quot;" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex: 1; width: 100%; min-width: 0; background: transparent; border: 0; padding: 0; color: #E6E7EA; caret-color: #E6E7EA; font: inherit"/>
+              </div>
+              <div class="bb-demo-footer"><span class="bb-demo-holding" title="holding 500.0 MB · next expiry in 13d · last clean 13h ago"><span>holding 500.0 MB</span><span class="bb-demo-expiry"> · next expiry in 13d</span><span class="bb-demo-last"> · last clean 13h ago</span></span><span class="bb-demo-keys"><button type="button" class="bb-demo-menu-toggle" aria-expanded="false">/ commands</button><span class="bb-demo-quit"> · ctrl+c quit</span></span></div>
+            </form>
+          
+                  <div aria-hidden="true" style="position: absolute; right: 0; bottom: 0; z-index: 4; width: 18px; height: 18px; display: flex; align-items: flex-end; justify-content: flex-end; padding: 3px; box-sizing: border-box; cursor: nwse-resize; touch-action: none"><svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="#6B6B6B" stroke-width="1.2" stroke-linecap="round"><path d="M8 1 1 8M8 4.5 4.5 8"></path></svg></div>
+        </section>
+        
+
+        
+      </div>
+
+      
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; margin-top: 20px">
+        <p aria-live="polite" style="flex: 1 1 420px; min-width: 0; margin: 0; min-height: 50px; display: flex; align-items: center; font-size: 17px; line-height: 1.45"><span><span style="color: var(--fg)">An afternoon of vibecoding.</span> <span style="color: var(--muted)">Watch busboy clean up after an agent. Pause any time and try the busboy window yourself.</span></span></p>
+        <div role="group" aria-label="Walkthrough controls" style="flex: none; display: flex; align-items: center; gap: 8px">
+          <ol aria-label="Walkthrough steps" style="flex: none; list-style: none; margin: 0; padding: 0 10px; height: 40px; display: flex; align-items: center; gap: 2px; border-radius: 999px; background: var(--pill)">
+            
+              <li style="flex: none; display: flex"><button type="button" aria-label="Step 1: Let the agent work" aria-current="false" title="Let the agent work." style="flex: none; height: 24px; padding: 0 3px; border: 0; background: transparent; display: flex; align-items: center"><span style="position: relative; display: block; flex: none; box-sizing: border-box; width: 36px; min-width: 36px; height: 8px; min-height: 8px; border-radius: 4px; overflow: hidden; background: var(--dot); transition: width 0.35s ease"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--fg); transition: none"></span></span></button></li>
+            
+              <li style="flex: none; display: flex"><button type="button" aria-label="Step 2: It ships, and leaves a mess" aria-current="false" title="It ships, and leaves a mess." style="flex: none; height: 24px; padding: 0 3px; border: 0; background: transparent; display: flex; align-items: center"><span style="position: relative; display: block; flex: none; box-sizing: border-box; width: 8px; min-width: 8px; height: 8px; min-height: 8px; border-radius: 4px; overflow: hidden; background: var(--dot); transition: width 0.35s ease"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--fg); transition: none"></span></span></button></li>
+            
+              <li style="flex: none; display: flex"><button type="button" aria-label="Step 3: Ask busboy" aria-current="false" title="Ask busboy." style="flex: none; height: 24px; padding: 0 3px; border: 0; background: transparent; display: flex; align-items: center"><span style="position: relative; display: block; flex: none; box-sizing: border-box; width: 8px; min-width: 8px; height: 8px; min-height: 8px; border-radius: 4px; overflow: hidden; background: var(--dot); transition: width 0.35s ease"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--fg); transition: none"></span></span></button></li>
+            
+              <li style="flex: none; display: flex"><button type="button" aria-label="Step 4: Clear the safe items" aria-current="false" title="Clear the safe items." style="flex: none; height: 24px; padding: 0 3px; border: 0; background: transparent; display: flex; align-items: center"><span style="position: relative; display: block; flex: none; box-sizing: border-box; width: 8px; min-width: 8px; height: 8px; min-height: 8px; border-radius: 4px; overflow: hidden; background: var(--dot); transition: width 0.35s ease"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--fg); transition: none"></span></span></button></li>
+            
+              <li style="flex: none; display: flex"><button type="button" aria-label="Step 5: Change your mind any time" aria-current="false" title="Change your mind any time." style="flex: none; height: 24px; padding: 0 3px; border: 0; background: transparent; display: flex; align-items: center"><span style="position: relative; display: block; flex: none; box-sizing: border-box; width: 8px; min-width: 8px; height: 8px; min-height: 8px; border-radius: 4px; overflow: hidden; background: var(--dot); transition: width 0.35s ease"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--fg); transition: none"></span></span></button></li>
+            
+          </ol>
+          <button type="button" class="bb-c" disabled aria-label="Previous step" style="flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--pill); color: var(--fg); display: grid; place-items: center; opacity: 0.35"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 3 4.5 7l4 4"></path></svg></button>
+          <button type="button" class="bb-c" aria-label="Play walkthrough" style="flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--pill); color: var(--fg); display: grid; place-items: center">
+            
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2.6v8.8c0 .6.7 1 1.2.6l6.6-4.4c.5-.3.5-1 0-1.3L5.2 2C4.7 1.7 4 2 4 2.6Z" fill="currentColor"></path></svg>
+            
+          </button>
+          <button type="button" class="bb-c" aria-label="Next step" style="flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--pill); color: var(--fg); display: grid; place-items: center; opacity: 1"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3l4 4-4 4"></path></svg></button>
+        </div>
+      </div>
+    </section>
+
+    
+    <section style="max-width: 1200px; margin: 0 auto; padding: 120px 40px 0">
+      <h2 style="margin: 0 0 24px; font-size: 28px; line-height: 1.25; font-weight: 400; letter-spacing: -0.015em">Up close</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 16px">
+        
+        <article style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; padding: 20px 20px 0; background: var(--card); border: 1px solid var(--line); border-radius: 6px">
+          <h3 style="margin: 0; font-size: 17px; font-weight: 500; line-height: 1.4">Explains every item, and keeps a way back</h3>
+          <p style="margin: 2px 0 0; font-size: 17px; line-height: 1.4; color: var(--muted)">Untick what you want to keep. What you clean waits in holding until you’re sure.</p>
+          <div class="bb-grain bb-earth" style="position: relative; margin: 20px -20px 0; height: 360px; padding: 24px 24px 0; box-sizing: border-box; display: flex; align-items: flex-end; overflow: hidden; border-radius: 0 0 6px 6px">
+            <section class="bb-win" aria-label="bb review window" style="position: relative; z-index: 1; width: 100%; height: 100%; display: flex; flex-direction: column; background: #1C1C1C; color: #EDEDED; border-radius: 10px 10px 0 0; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,0.4), 0 20px 50px -16px rgba(40,30,60,0.4)">
+              <div style="position: relative; flex: none; height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 6px 0 12px; background: #262626; border-bottom: 1px solid #333333">
+                <span aria-hidden="true" style="width: 11px; height: 11px; border-radius: 50%; background: #FF5F57"></span><span aria-hidden="true" style="width: 11px; height: 11px; border-radius: 50%; background: #FEBC2E"></span><span aria-hidden="true" style="width: 11px; height: 11px; border-radius: 50%; background: #28C840"></span>
+                <div role="tablist" aria-label="Review or holding" style="margin-left: auto; display: flex; padding: 2px; background: #1C1C1C; border-radius: 6px">
+                  
+                    <button type="button" role="tab" aria-selected="true" style="height: 22px; padding: 0 10px; font-size: 12px; border: 0; border-radius: 4px; background: #3A3A3A; color: #EDEDED">To review</button>
+                  
+                    <button type="button" role="tab" aria-selected="false" style="height: 22px; padding: 0 10px; font-size: 12px; border: 0; border-radius: 4px; background: transparent; color: #9A9A9A">Holding (0)</button>
+                  
+                </div>
+              </div>
+
+              
+                
+                
+                  <ul style="flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 4px 0">
+                    
+                      <li>
+                        <button type="button" role="checkbox" class="bb-row" aria-checked="true" style="width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 7px 14px; background: transparent; border: 0; text-align: left">
+                          <span aria-hidden="true" style="flex: none; width: 14px; height: 14px; margin-top: 2px; border-radius: 4px; display: grid; place-items: center; border: 1px solid #EDEDED; background: #EDEDED; color: #1C1C1C"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.25 3.25L13 4.5"></path></svg></span>
+                          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+                            <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-family: 'Commit Mono', ui-monospace, monospace; font-size: 12px; color: #EDEDED; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">~/code/shop-worktrees/billing</span><span style="font-size: 12px; color: #9A9A9A; font-variant-numeric: tabular-nums; flex: none">11.0 GB</span></span>
+                            <span style="font-size: 12px; color: #9A9A9A">merged worktree, idle 21 days</span>
+                          </span>
+                        </button>
+                      </li>
+                    
+                      <li>
+                        <button type="button" role="checkbox" class="bb-row" aria-checked="true" style="width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 7px 14px; background: transparent; border: 0; text-align: left">
+                          <span aria-hidden="true" style="flex: none; width: 14px; height: 14px; margin-top: 2px; border-radius: 4px; display: grid; place-items: center; border: 1px solid #EDEDED; background: #EDEDED; color: #1C1C1C"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.25 3.25L13 4.5"></path></svg></span>
+                          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+                            <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-family: 'Commit Mono', ui-monospace, monospace; font-size: 12px; color: #EDEDED; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">~/code/api-server-worktrees/agent-2</span><span style="font-size: 12px; color: #9A9A9A; font-variant-numeric: tabular-nums; flex: none">7.0 GB</span></span>
+                            <span style="font-size: 12px; color: #9A9A9A">Codex worktree, merged</span>
+                          </span>
+                        </button>
+                      </li>
+                    
+                      <li>
+                        <button type="button" role="checkbox" class="bb-row" aria-checked="true" style="width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 7px 14px; background: transparent; border: 0; text-align: left">
+                          <span aria-hidden="true" style="flex: none; width: 14px; height: 14px; margin-top: 2px; border-radius: 4px; display: grid; place-items: center; border: 1px solid #EDEDED; background: #EDEDED; color: #1C1C1C"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.25 3.25L13 4.5"></path></svg></span>
+                          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+                            <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-family: 'Commit Mono', ui-monospace, monospace; font-size: 12px; color: #EDEDED; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">~/.npm/_cacache</span><span style="font-size: 12px; color: #9A9A9A; font-variant-numeric: tabular-nums; flex: none">5.0 GB</span></span>
+                            <span style="font-size: 12px; color: #9A9A9A">npm download cache</span>
+                          </span>
+                        </button>
+                      </li>
+                    
+                      <li>
+                        <button type="button" role="checkbox" class="bb-row" aria-checked="true" style="width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 7px 14px; background: transparent; border: 0; text-align: left">
+                          <span aria-hidden="true" style="flex: none; width: 14px; height: 14px; margin-top: 2px; border-radius: 4px; display: grid; place-items: center; border: 1px solid #EDEDED; background: #EDEDED; color: #1C1C1C"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.25 3.25L13 4.5"></path></svg></span>
+                          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+                            <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-family: 'Commit Mono', ui-monospace, monospace; font-size: 12px; color: #EDEDED; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">~/Library/Caches/go-build</span><span style="font-size: 12px; color: #9A9A9A; font-variant-numeric: tabular-nums; flex: none">4.0 GB</span></span>
+                            <span style="font-size: 12px; color: #9A9A9A">Go build cache</span>
+                          </span>
+                        </button>
+                      </li>
+                    
+                      <li>
+                        <button type="button" role="checkbox" class="bb-row" aria-checked="true" style="width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 7px 14px; background: transparent; border: 0; text-align: left">
+                          <span aria-hidden="true" style="flex: none; width: 14px; height: 14px; margin-top: 2px; border-radius: 4px; display: grid; place-items: center; border: 1px solid #EDEDED; background: #EDEDED; color: #1C1C1C"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.25 3.25L13 4.5"></path></svg></span>
+                          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+                            <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-family: 'Commit Mono', ui-monospace, monospace; font-size: 12px; color: #EDEDED; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">~/Library/Caches/Yarn</span><span style="font-size: 12px; color: #9A9A9A; font-variant-numeric: tabular-nums; flex: none">3.0 GB</span></span>
+                            <span style="font-size: 12px; color: #9A9A9A">Yarn download cache</span>
+                          </span>
+                        </button>
+                      </li>
+                    
+                      <li>
+                        <button type="button" role="checkbox" class="bb-row" aria-checked="true" style="width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 7px 14px; background: transparent; border: 0; text-align: left">
+                          <span aria-hidden="true" style="flex: none; width: 14px; height: 14px; margin-top: 2px; border-radius: 4px; display: grid; place-items: center; border: 1px solid #EDEDED; background: #EDEDED; color: #1C1C1C"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.25 3.25L13 4.5"></path></svg></span>
+                          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+                            <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-family: 'Commit Mono', ui-monospace, monospace; font-size: 12px; color: #EDEDED; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">~/.claude/cache</span><span style="font-size: 12px; color: #9A9A9A; font-variant-numeric: tabular-nums; flex: none">2.4 GB</span></span>
+                            <span style="font-size: 12px; color: #9A9A9A">Claude Code cache, 7+ days</span>
+                          </span>
+                        </button>
+                      </li>
+                    
+                      <li>
+                        <button type="button" role="checkbox" class="bb-row" aria-checked="true" style="width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 7px 14px; background: transparent; border: 0; text-align: left">
+                          <span aria-hidden="true" style="flex: none; width: 14px; height: 14px; margin-top: 2px; border-radius: 4px; display: grid; place-items: center; border: 1px solid #EDEDED; background: #EDEDED; color: #1C1C1C"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.25 3.25L13 4.5"></path></svg></span>
+                          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+                            <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-family: 'Commit Mono', ui-monospace, monospace; font-size: 12px; color: #EDEDED; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">~/.codex/cache</span><span style="font-size: 12px; color: #9A9A9A; font-variant-numeric: tabular-nums; flex: none">1.6 GB</span></span>
+                            <span style="font-size: 12px; color: #9A9A9A">Codex cache, 7+ days</span>
+                          </span>
+                        </button>
+                      </li>
+                    
+                  </ul>
+                  <div style="flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border-top: 1px solid #2E2E2E">
+                    <span style="font-size: 12px; color: #9A9A9A">7 of 7 picked, 34.0 GB</span>
+                    <button type="button" style="margin-left: auto; height: 28px; padding: 0 12px; font-size: 12px; font-weight: 500; color: #1C1C1C; background: #EDEDED; border: 0; border-radius: 6px; opacity: 1">Move to holding</button>
+                  </div>
+                
+              
+
+              
+              <div class="bb-card-commands" role="status"></div>
+            </section>
+          </div>
+        </article>
+
+
+        <article style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; padding: 20px 20px 0; background: var(--card); border: 1px solid var(--line); border-radius: 6px">
+          <h3 style="margin: 0; font-size: 17px; font-weight: 500; line-height: 1.4">Your agent can look, not delete</h3>
+          <p style="margin: 2px 0 0; font-size: 17px; line-height: 1.4; color: var(--muted)">bb mcp gives Claude Code, Codex or Cursor a read-only view of your disk. Ask it something.</p>
+          <div class="bb-grain bb-flowers" style="position: relative; margin: 20px -20px 0; height: 360px; padding: 24px 24px 0; box-sizing: border-box; display: flex; align-items: flex-end; overflow: hidden; border-radius: 0 0 6px 6px">
+            <section class="bb-win" aria-label="Agent chat window" style="position: relative; z-index: 1; width: 100%; height: 100%; display: flex; flex-direction: column; background: #1C1C1C; color: #EDEDED; border-radius: 10px 10px 0 0; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,0.4), 0 20px 50px -16px rgba(40,30,60,0.4)">
+              <div aria-hidden="true" style="position: relative; flex: none; height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 12px; background: #262626; border-bottom: 1px solid #333333"><span style="width: 11px; height: 11px; border-radius: 50%; background: #FF5F57"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #FEBC2E"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #28C840"></span><span style="position: absolute; left: 50%; transform: translateX(-50%); font-size: 12px; color: #A3A3A3">Your agent, with bb mcp</span></div>
+              <div role="log" aria-live="polite" style="flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+                <p style="margin: auto 0; font-size: 13px; color: #9A9A9A; text-align: center">Ask the agent something below.</p>
+                
+              </div>
+              <div style="flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border-top: 1px solid #2E2E2E">
+                
+                  <button type="button" class="bb-wb" style="height: 28px; padding: 0 10px; font-size: 12px; color: #EDEDED; background: transparent; border: 1px solid #3A3A3A; border-radius: 999px">What’s using my disk?</button>
+                
+                  <button type="button" class="bb-wb" style="height: 28px; padding: 0 10px; font-size: 12px; color: #EDEDED; background: transparent; border: 1px solid #3A3A3A; border-radius: 999px">Is a worktree safe to remove?</button>
+                
+                  <button type="button" class="bb-wb" style="height: 28px; padding: 0 10px; font-size: 12px; color: #EDEDED; background: transparent; border: 1px solid #3A3A3A; border-radius: 999px">Delete it for me</button>
+                
+              </div>
+            </section>
+          </div>
+        </article>
+
+        
+        <article style="flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; padding: 20px 20px 0; background: var(--card); border: 1px solid var(--line); border-radius: 6px">
+          <h3 style="margin: 0; font-size: 17px; font-weight: 500; line-height: 1.4">See where the space went</h3>
+          <p style="margin: 2px 0 0; font-size: 17px; line-height: 1.4; color: var(--muted)">bb map draws your disk as blocks sized by bytes. Pick one to read why it can or can’t go.</p>
+          <div class="bb-grain bb-sky" style="position: relative; margin: 20px -20px 0; padding: 28px 28px 0; box-sizing: border-box; display: flex; align-items: flex-end; overflow: hidden; border-radius: 0 0 6px 6px">
+            <section class="bb-win" aria-label="bb map window" style="position: relative; z-index: 1; width: 100%; display: flex; flex-direction: column; background: #1C1C1C; color: #EDEDED; border-radius: 10px 10px 0 0; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,0.4), 0 20px 50px -16px rgba(40,30,60,0.4)">
+              <div aria-hidden="true" style="position: relative; flex: none; height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 12px; background: #262626; border-bottom: 1px solid #333333"><span style="width: 11px; height: 11px; border-radius: 50%; background: #FF5F57"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #FEBC2E"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #28C840"></span><span style="position: absolute; left: 50%; transform: translateX(-50%); font-size: 12px; color: #A3A3A3; white-space: nowrap">bb map, 64.0 GB</span></div>
+              <div style="display: flex; flex-wrap: wrap">
+                <div role="group" aria-label="Disk map, 15 blocks. Choose one to see details." style="position: relative; flex: 3 1 380px; min-width: 0; height: 420px; background: #1C1C1C">
+                  
+                    <button type="button" class="bb-leaf" aria-label="~/code/shop-worktrees/billing, 11.0 GB, can be cleaned" aria-pressed="false" style="position: absolute; left: 0%; top: 0%; width: 34.375%; height: 50%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: #EDEDED; color: #1C1C1C; border: 0; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: transparent; padding: 0; overflow-wrap: break-word; max-width: 100%">~/​code/​shop-worktrees/​billing</span>
+                        <span style="background: transparent; padding: 0; color: #5C5C5C">11.0 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="web-app/node_modules, 6.0 GB, protected" aria-pressed="false" style="position: absolute; left: 0%; top: 50%; width: 18.75%; height: 50%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: repeating-linear-gradient(-45deg, #EDEDED 0 1.25px, #1C1C1C 1.25px 6px); color: #EDEDED; border: 1px solid #EDEDED; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: #1C1C1C; padding: 1px 4px; overflow-wrap: break-word; max-width: 100%">web-app/​node_modules</span>
+                        <span style="background: #1C1C1C; padding: 1px 4px; color: #9A9A9A">6.0 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="web-app/.next, 3.0 GB, protected" aria-pressed="false" style="position: absolute; left: 18.75%; top: 50%; width: 9.375%; height: 50%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: repeating-linear-gradient(-45deg, #EDEDED 0 1.25px, #1C1C1C 1.25px 6px); color: #EDEDED; border: 1px solid #EDEDED; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: #1C1C1C; padding: 1px 4px; overflow-wrap: break-word; max-width: 100%">web-app/​.next</span>
+                        <span style="background: #1C1C1C; padding: 1px 4px; color: #9A9A9A">3.0 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="web-app/src, 2.0 GB, not touched" aria-pressed="false" style="position: absolute; left: 28.125%; top: 50%; width: 6.25%; height: 50%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: #3A3A3A; color: #EDEDED; border: 0; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        
+                        <span style="background: transparent; padding: 0; color: #B5B5B5">2.0 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="~/code/api-server-worktrees/agent-2, 7.0 GB, can be cleaned" aria-pressed="false" style="position: absolute; left: 34.375%; top: 0%; width: 38.28%; height: 28.57%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: #EDEDED; color: #1C1C1C; border: 0; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: transparent; padding: 0; overflow-wrap: break-word; max-width: 100%">~/​code/​api-server-worktrees/​agent-2</span>
+                        <span style="background: transparent; padding: 0; color: #5C5C5C">7.0 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="~/.npm/_cacache, 5.0 GB, can be cleaned" aria-pressed="false" style="position: absolute; left: 34.375%; top: 28.57%; width: 27.34%; height: 28.57%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: #EDEDED; color: #1C1C1C; border: 0; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: transparent; padding: 0; overflow-wrap: break-word; max-width: 100%">~/​.npm/​_cacache</span>
+                        <span style="background: transparent; padding: 0; color: #5C5C5C">5.0 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="api-server/src, 2.0 GB, not touched" aria-pressed="false" style="position: absolute; left: 61.715%; top: 28.57%; width: 10.94%; height: 28.57%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: #3A3A3A; color: #EDEDED; border: 0; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: transparent; padding: 0; overflow-wrap: break-word; max-width: 100%">api-server/​src</span>
+                        <span style="background: transparent; padding: 0; color: #B5B5B5">2.0 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="~/Library/Caches/go-build, 4.0 GB, can be cleaned" aria-pressed="false" style="position: absolute; left: 72.655%; top: 0%; width: 27.345%; height: 22.86%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: #EDEDED; color: #1C1C1C; border: 0; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: transparent; padding: 0; overflow-wrap: break-word; max-width: 100%">~/​Library/​Caches/​go-build</span>
+                        <span style="background: transparent; padding: 0; color: #5C5C5C">4.0 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="~/Library/Caches/Yarn, 3.0 GB, can be cleaned" aria-pressed="false" style="position: absolute; left: 72.655%; top: 22.86%; width: 13.67%; height: 34.28%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: #EDEDED; color: #1C1C1C; border: 0; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: transparent; padding: 0; overflow-wrap: break-word; max-width: 100%">~/​Library/​Caches/​Yarn</span>
+                        <span style="background: transparent; padding: 0; color: #5C5C5C">3.0 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="other caches, 3.0 GB, not touched" aria-pressed="false" style="position: absolute; left: 86.325%; top: 22.86%; width: 13.675%; height: 34.28%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: #3A3A3A; color: #EDEDED; border: 0; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: transparent; padding: 0; overflow-wrap: break-word; max-width: 100%">other caches</span>
+                        <span style="background: transparent; padding: 0; color: #B5B5B5">3.0 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="ml-notebooks/.venv, 5.0 GB, protected" aria-pressed="false" style="position: absolute; left: 34.375%; top: 57.14%; width: 18.23%; height: 42.86%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: repeating-linear-gradient(-45deg, #EDEDED 0 1.25px, #1C1C1C 1.25px 6px); color: #EDEDED; border: 1px solid #EDEDED; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: #1C1C1C; padding: 1px 4px; overflow-wrap: break-word; max-width: 100%">ml-notebooks/​.venv</span>
+                        <span style="background: #1C1C1C; padding: 1px 4px; color: #9A9A9A">5.0 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="ml-notebooks/data, 3.0 GB, not touched" aria-pressed="false" style="position: absolute; left: 52.605%; top: 57.14%; width: 10.94%; height: 42.86%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: #3A3A3A; color: #EDEDED; border: 0; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: transparent; padding: 0; overflow-wrap: break-word; max-width: 100%">ml-notebooks/​data</span>
+                        <span style="background: transparent; padding: 0; color: #B5B5B5">3.0 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="~/.claude/cache, 2.4 GB, can be cleaned" aria-pressed="false" style="position: absolute; left: 63.545%; top: 57.14%; width: 14.58%; height: 25.72%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: #EDEDED; color: #1C1C1C; border: 0; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: transparent; padding: 0; overflow-wrap: break-word; max-width: 100%">~/​.claude/​cache</span>
+                        <span style="background: transparent; padding: 0; color: #5C5C5C">2.4 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="~/.codex/cache, 1.6 GB, can be cleaned" aria-pressed="false" style="position: absolute; left: 63.545%; top: 82.86%; width: 14.58%; height: 17.14%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: #EDEDED; color: #1C1C1C; border: 0; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: transparent; padding: 0; overflow-wrap: break-word; max-width: 100%">~/​.codex/​cache</span>
+                        <span style="background: transparent; padding: 0; color: #5C5C5C">1.6 GB</span>
+                      </span>
+                    </button>
+                  
+                    <button type="button" class="bb-leaf" aria-label="everything else, 6.0 GB, not touched" aria-pressed="false" style="position: absolute; left: 78.125%; top: 57.14%; width: 21.875%; height: 42.86%; padding: 0; border: 0; background: transparent; text-align: left">
+                      <span style="position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; overflow: hidden; background: #3A3A3A; color: #EDEDED; border: 0; box-shadow: none; font-size: 11px; line-height: 1.35; font-family: 'Commit Mono', ui-monospace, monospace; box-sizing: border-box; border-radius: 2px">
+                        <span style="background: transparent; padding: 0; overflow-wrap: break-word; max-width: 100%">everything else</span>
+                        <span style="background: transparent; padding: 0; color: #B5B5B5">6.0 GB</span>
+                      </span>
+                    </button>
+                  
+                </div>
+                <div aria-live="polite" style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-left: 1px solid #2E2E2E; box-sizing: border-box">
+                  
+                    <p style="margin: 0; font-size: 13px; color: #9A9A9A">Pick a block to see what it is and why busboy would or wouldn’t clean it.</p>
+                  
+                  
+                  <dl style="margin: auto 0 0; font-size: 12px; display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid #2E2E2E">
+                    <div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; background: #EDEDED"></span><dt style="flex: 1; color: #9A9A9A">Safe to clear</dt><dd style="margin: 0">34.0 GB</dd></div>
+                    <div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; box-sizing: border-box; border: 1px solid #EDEDED; background: repeating-linear-gradient(-45deg, #EDEDED 0 1px, #1C1C1C 1px 3px)"></span><dt style="flex: 1; color: #9A9A9A">Protected</dt><dd style="margin: 0">14.0 GB</dd></div>
+                    <div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; box-sizing: border-box; border: 1px dashed #9A9A9A"></span><dt style="flex: 1; color: #9A9A9A">In holding</dt><dd style="margin: 0">0.0 GB</dd></div>
+                    <div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; background: #4A4A4A"></span><dt style="flex: 1; color: #9A9A9A">Not touched</dt><dd style="margin: 0">16.0 GB</dd></div>
+                  </dl>
+                </div>
+              </div>
+            </section>
+          </div>
+        </article>
+
+              </div>
+    </section>
+
+    
+    <section id="install" aria-labelledby="party-h" style="margin-top: 120px; overflow: hidden; scroll-margin-top: 60px">
+      <div class="bb-party-l" role="img" aria-label="busboy's broom sweeping up confetti under a spotlight, next to a fallen party hat and a balloon" style="max-width: 1600px; margin: 0 auto; aspect-ratio: 1890 / 832; min-height: 360px"></div>
+      <div style="position: relative; max-width: 1200px; margin: 16px auto 0; padding: 0 40px 120px">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 28px; text-align: center">
+          <div style="max-width: 620px; display: flex; flex-direction: column; align-items: center; gap: 10px">
+            <h2 id="party-h" style="margin: 0; font-size: 28px; line-height: 1.25; font-weight: 400; letter-spacing: -0.015em; text-wrap: balance">The party will not clean itself, get your agents a busboy.</h2>
+          </div>
+          <div style="width: 100%; max-width: 520px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden">
+            <div role="tablist" aria-label="Install method" style="display: flex; justify-content: center; padding: 0 8px; border-bottom: 1px solid var(--line)">
+              
+                <button type="button" role="tab" aria-selected="true" style="padding: 10px 10px 9px; font-size: 14px; background: transparent; border: 0; border-bottom: 2px solid var(--fg); margin-bottom: -1px; color: var(--fg)">Homebrew</button>
+              
+                <button type="button" role="tab" aria-selected="false" style="padding: 10px 10px 9px; font-size: 14px; background: transparent; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--muted)">curl</button>
+              
+                <button type="button" role="tab" aria-selected="false" style="padding: 10px 10px 9px; font-size: 14px; background: transparent; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--muted)">Go</button>
+              
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px">
+              <code style="flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: 14px; line-height: 32px"><span style="color: var(--muted); user-select: none">$ </span>brew install burgoa-labs/tap/busboy</code>
+              <button type="button" class="bb-h" aria-label="Copy install command" style="flex: none; height: 32px; min-width: 68px; padding: 0 12px; font-size: 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer style="border-top: 1px solid var(--line)">
+    <div style="max-width: 1200px; margin: 0 auto; padding: 40px 40px; display: flex; flex-wrap: wrap; gap: 32px; justify-content: space-between">
+      <div style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 10px">
+        <a href="./" aria-label="busboy home" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; font-size: 19px; letter-spacing: -0.015em">
+          <svg width="26" height="26" viewBox="0 0 1024 1024" aria-hidden="true" style="flex: none"><rect width="1024" height="1024" rx="230" fill="#FFFFFF"></rect><g transform="translate(142.1 82.6) scale(0.8631)"><g fill="#111111"><g transform="rotate(24 512 600)"><rect x="462" y="170" width="100" height="400" rx="50"></rect><rect x="326" y="520" width="372" height="104" rx="52"></rect><path d="M330 648H694A64 64 0 0 1 758 712V780A64 64 0 0 1 694 844H665H665V775A23 23 0 0 0 619 775V844H536V775A23 23 0 0 0 490 775V844H407V775A23 23 0 0 0 361 775V844H330A64 64 0 0 1 266 780V712A64 64 0 0 1 330 648Z"></path></g><path d="M250 190Q276.4 273.6 360 300Q276.4 326.4 250 410Q223.6 326.4 140 300Q223.6 273.6 250 190Z"></path><path d="M400 92Q413.92 136.08 458 150Q413.92 163.92 400 208Q386.08 163.92 342 150Q386.08 136.08 400 92Z"></path></g></g></svg>
+          busboy
+        </a>
+        <p style="margin: 0; font-size: 14px; color: var(--muted)">A command-line tool for macOS that cleans up after AI coding agents.</p>
+      </div>
+      <nav aria-label="Product" style="flex: 0 1 160px; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+        <span style="font-weight: 500">Product</span>
+        <a class="bb-l" href="docs/" style="color: var(--muted); text-decoration: none">Docs</a>
+        <a class="bb-l" href="changelog/" style="color: var(--muted); text-decoration: none">Changelog</a>
+        <a class="bb-l" href="https://github.com/burgoa-labs/busboy" style="color: var(--muted); text-decoration: none">GitHub</a>
+      </nav>
+      <nav aria-label="Docs" style="flex: 0 1 180px; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+        <span style="font-weight: 500">Docs</span>
+        <a class="bb-l" href="docs/#quickstart" style="color: var(--muted); text-decoration: none">Quickstart</a>
+        <a class="bb-l" href="docs/#commands" style="color: var(--muted); text-decoration: none">Commands</a>
+        <a class="bb-l" href="docs/#agents" style="color: var(--muted); text-decoration: none">Using with agents</a>
+        <a class="bb-l" href="docs/#safety" style="color: var(--muted); text-decoration: none">Safety and undo</a>
+      </nav>
+    </div>
+  </footer>
+</div></div>
+<script type="module" src="assets/js/home-5FB96321.js"></script>
+</body>
+</html>

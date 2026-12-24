@@ -1,0 +1,19 @@
+#!/bin/bash
+# fake docker for the busboy stress harness. Logs every call; never touches a real daemon.
+echo "$*" >> "$(dirname "$0")/docker-calls.log"
+case "$DOCKER_FAKE_MODE" in
+  hang) (exec -a busboy-stress-marker sleep 300) & exec -a busboy-stress-marker sleep 300 ;;
+  notrunning) echo "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?" >&2; exit 1 ;;
+  slow) sleep "${FAKE_DELAY:-3}" ;;
+esac
+case "$1 $2" in
+  "info --format"*) echo '"29.2.1"|"/var/lib/docker"|"Docker Desktop"' ;;
+  "system df")
+    if [ "$3" = -v ]; then echo '{"Volumes":[]}'; else
+      echo '{"Type":"Images","TotalCount":"2","Active":"0","Size":"5.2GB","Reclaimable":"5.2GB (100%)"}'
+      echo '{"Type":"Containers","TotalCount":"0","Active":"0","Size":"0B","Reclaimable":"0B"}'
+      echo '{"Type":"Local Volumes","TotalCount":"0","Active":"0","Size":"0B","Reclaimable":"0B"}'
+      echo '{"Type":"Build Cache","TotalCount":"0","Active":"0","Size":"0B","Reclaimable":"0B"}'
+    fi ;;
+esac
+exit 0

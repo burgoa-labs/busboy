@@ -1,0 +1,20 @@
+#!/bin/bash
+# fake gh for the busboy stress harness. merged-* branches have a merged PR at origin's tip.
+# GH_FAKE_MODE: fail (network down), hang (never answers; a child keeps stdout open), slow.
+case "$GH_FAKE_MODE" in
+  fail) echo "error connecting to api.github.com" >&2; exit 1 ;;
+  hang) (exec -a busboy-stress-marker sleep 300) & exec -a busboy-stress-marker sleep 300 ;;
+  slow) sleep "${FAKE_DELAY:-2}" ;;
+esac
+if [ "$1" = pr ] && [ "$2" = list ]; then
+  b=""
+  while [ $# -gt 0 ]; do [ "$1" = --head ] && b="$2"; shift; done
+  case "$b" in
+    merged-*)
+      oid=$(git rev-parse --verify -q "refs/remotes/origin/$b") || { echo '[]'; exit 0; }
+      printf '[{"number":7,"state":"MERGED","headRefOid":"%s","url":"https://github.invalid/pull/7"}]\n' "$oid" ;;
+    *) echo '[]' ;;
+  esac
+  exit 0
+fi
+echo '[]'

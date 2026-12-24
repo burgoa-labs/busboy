@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "busboy.scan.v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "items",
+    "totals",
+    "incomplete"
+  ],
+  "properties": {
+    "schema": {
+      "const": "busboy.scan.v1"
+    },
+    "host": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "duration_ms": {
+      "type": "integer"
+    },
+    "ok": {
+      "type": "boolean",
+      "description": "false when the scan is partial; error then says why"
+    },
+    "error": {
+      "type": "string"
+    },
+    "incomplete": {
+      "type": "boolean"
+    },
+    "config_source": {
+      "type": "string"
+    },
+    "roots": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "rule",
+          "kind",
+          "path",
+          "verdict",
+          "reasons",
+          "safety_class",
+          "size_bytes"
+        ],
+        "properties": {
+          "verdict": {
+            "enum": [
+              "removable",
+              "review",
+              "keep",
+              "report_only"
+            ]
+          },
+          "held_back": {
+            "type": "string",
+            "description": "Protection preventing a removable item from being cleared."
+          },
+          "safety_class": {
+            "enum": [
+              "S0",
+              "S1",
+              "S2",
+              "S3",
+              "S4"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "code",
+                "severity",
+                "message"
+              ],
+              "properties": {
+                "code": { "type": "string", "description": "Reason code. PROJECT_IN_USE blocks clearing a folder when a process has its working directory in the owning project." },
+                "severity": {
+                  "enum": [
+                    "proof",
+                    "warn",
+                    "block",
+                    "info"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "description": "Totals exclude nested items. Raw verdict counts include protected removable items.",
+      "properties": {
+        "safe_to_clear_items": { "type": "integer" },
+        "safe_to_clear_bytes": { "type": "integer" },
+        "held_back_items": { "type": "integer" },
+        "held_back_bytes": { "type": "integer" }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Things the scan could not check, e.g. git missing from PATH (since 0.7.5), or a worktree_recent_days setting that was clamped or ignored."
+    }
+  }
+}

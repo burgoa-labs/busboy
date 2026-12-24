@@ -1,0 +1,152 @@
+name: Release
+
+# Runs only when a tag v* is pushed. Every job runs on GitHub-hosted runners,
+# which are free for public repos. Pull requests never run this workflow.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test -race -timeout 30m ./...
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # create the GitHub release and upload assets
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: goreleaser/goreleaser-action@v6.4.0
+        with:
+          distribution: goreleaser
+          version: v2.12.7
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional. Empty: this release never sends error reports (and never asks).
+          BUSBOY_TELEMETRY_ENDPOINT: ${{ vars.BUSBOY_TELEMETRY_ENDPOINT }}
+
+  # Puts the archives on busboy.sh and updates the Homebrew formula. Skipped
+  # until the repo has CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets (Workers Scripts: Edit
+  # on the account, Workers Routes: Edit on the busboy.sh zone).
+  downloads:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read # gh release list/download
+    # One deploy at a time: each one replaces every file, so two at once could
+    # drop the other's version.
+    concurrency:
+      group: busboy-downloads
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - id: check
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN isn't set: busboy.sh and the Homebrew tap were not updated"
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      # fetch-depth 0 brings every tag: tags on busboy.sh count as published.
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.go == 'yes'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Keeps every version busboy.sh already serves (a deploy replaces every
+      # file) and points dl/latest at the highest stable version. Fails,
+      # before deploying, if a published version can't be fetched intact.
+      - name: assemble every published version
+        id: assemble
+        if: steps.check.outputs.go == 'yes'
+        env:
+          # Only for a downloads Worker that has never been deployed.
+          FIRST_DEPLOY: ${{ vars.DOWNLOADS_FIRST_DEPLOY }}
+        run: |
+          gh release download "$TAG" --dir "archives/$TAG"
+          sh scripts/assemble-downloads.sh packaging/downloads/public archives "$TAG"
+          echo "latest=$(cat archives/latest)" >> "$GITHUB_OUTPUT"
+
+      - name: deploy
+        if: steps.check.outputs.go == 'yes'
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: npx --yes wrangler@4 deploy
+        working-directory: packaging/downloads
+
+      - name: check the public files
+        if: steps.check.outputs.go == 'yes'
+        env:
+          LATEST: ${{ steps.assemble.outputs.latest }}
+        run: |
+          sleep 15
+          mkdir "$RUNNER_TEMP/check"
+          cp "archives/$TAG/checksums.txt" packaging/downloads/public/dl/releases "$RUNNER_TEMP/"
+          cd "$RUNNER_TEMP/check"
+          while read -r _ f; do
+            curl -fsS --retry 5 --retry-all-errors -O "https://busboy.sh/dl/$TAG/$f"
+          done < ../checksums.txt
+          sha256sum -c ../checksums.txt
+          for i in 1 2 3 4 5; do
+            got=$(curl -fsS -H 'Cache-Control: no-cache' https://busboy.sh/dl/latest | tr -d '[:space:]') || got=
+            [ "$got" = "$LATEST" ] && break
+            [ "$i" = 5 ] && { echo "::error::busboy.sh/dl/latest is '$got', want $LATEST"; exit 1; }
+            sleep 10
+          done
+          curl -fsS -H 'Cache-Control: no-cache' https://busboy.sh/dl/releases | diff -u ../releases -
+
+      # Only the highest stable version goes to Homebrew: never a prerelease,
+      # never an older tag.
+      - name: update the Homebrew formula
+        if: steps.check.outputs.go == 'yes'
+        env:
+          LATEST: ${{ steps.assemble.outputs.latest }}
+        run: |
+          if [ "${TAG#v}" != "$LATEST" ]; then
+            echo "::notice::$TAG isn't the latest stable version ($LATEST): the Homebrew formula was not changed"
+            exit 0
+          fi
+          # Hosted runners are fresh machines with no stored git credentials;
+          # no credential helper is used, and the token only reaches this clone.
+          tap=$RUNNER_TEMP/tap
+          git -c credential.helper= clone "https://x-access-token:$TAP_TOKEN@github.com/burgoa-labs/homebrew-tap" "$tap"
+          mkdir -p "$tap/Formula"
+          sh scripts/formula.sh "$TAG" "archives/$TAG/checksums.txt" > "$tap/Formula/busboy.rb"
+          cd "$tap"
+          git add Formula/busboy.rb
+          git diff --cached --quiet && exit 0
+          git -c user.name=busboy-release -c user.email=busboy-release@users.noreply.github.com commit -m "busboy $TAG"
+          git -c credential.helper= push
